@@ -68,7 +68,7 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
       <li>a v 8:00 seď v lavici v SOŠ Jarov v Učňovské!</li>
     </ul>
     <p>Pozor na auta na Hartigově, Českobrodské a Spojovací a na tramvaje. Na velké křižovatce se vyplatí počkat, až budou mít auta červenou. Cestou sbírej mince.</p>
-    <div class="btns"><button id="bStart">Vyrazit</button><button class="alt" id="bLeaderboardStart">🏆 Veřejný žebříček</button></div>
+    <div class="btns"><button id="bStart">Vyrazit</button><button class="alt" id="bLeaderboardStart">Leaderboard</button></div>
     <p id="best" style="color:var(--mute);font-size:14px"></p>
   </div></div>
   <div class="ov" id="ovShop"><div class="card">
@@ -88,9 +88,9 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
     <p id="endP"></p>
     <div id="scoreSubmit" hidden><p><b>Nový výsledek – zapiš se do veřejného žebříčku</b></p><form class="lb-form" id="scoreForm"><input id="nickname" name="nickname" maxlength="16" minlength="2" autocomplete="nickname" placeholder="Tvoje přezdívka (2–16 znaků)" required pattern="[A-Za-z0-9_ -Á-ž]+"><button id="scoreSend" type="submit">Uložit výsledek</button></form><p class="lb-note" id="scoreStatus" aria-live="polite">Zobrazí se pouze přezdívka a nejlepší skóre.</p></div>
     <p id="myRank" aria-live="polite"></p>
-    <div class="btns"><button class="alt" id="bLeaderboardEnd">🏆 Zobrazit žebříček</button><button id="bAgain">Hrát znovu</button></div>
+    <div class="btns"><button class="alt" id="bLeaderboardEnd">Zobrazit žebříček</button><button id="bAgain">Hrát znovu</button></div>
   </div></div>
-  <div class="ov" id="ovLeaderboard"><div class="card"><h2>🏆 Žebříček hráčů</h2><p class="lb-note">Veřejný žebříček nejlepších výsledků.</p><div id="leaderboardContent" aria-live="polite">Načítám výsledky…</div><div class="btns"><button class="alt" id="bLeaderboardClose">Zavřít</button></div></div></div>
+  <div class="ov" id="ovLeaderboard"><div class="card"><h2>Žebříček hráčů</h2><p class="lb-note">Žebříček nejlepších výsledků.</p><div id="leaderboardContent" aria-live="polite">Načítám výsledky…</div><div class="btns"><button class="alt" id="bLeaderboardClose">Zavřít</button></div></div></div>
 </div>
 <div class="help"><span><kbd>WASD</kbd> / <kbd>šipky</kbd> chůze</span><span>na mobilu: táhni prstem po ploše</span><span><kbd>P</kbd> pauza · <kbd>M</kbd> zvuk</span><span>srážka s autem = −4 minuty</span><span>mapa podle skutečného Jarova · data © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">přispěvatelé OpenStreetMap</a></span></div>
 
