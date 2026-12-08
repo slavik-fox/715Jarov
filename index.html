@@ -35,6 +35,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .card p{margin:6px 0}
 .card ul{margin:8px 0;padding-left:20px}
 .btns{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+#bWinter{background:#3d7fb8}
+.stage.winter{background:#eef3f7}
 button{font:600 16px Rubik,system-ui,sans-serif;min-height:46px;border-radius:10px;border:0;padding:8px 16px;cursor:pointer;background:var(--red);color:#fff}
 button.alt{background:light-dark(#e3e0d8,#383c44);color:var(--ink)}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -71,7 +73,7 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
     </ul>
     <p>Do 7:40 můžeš do školy hlavním vchodem. Pak už jen zadem – nebo zkus hlavní vchod a doufej, že tam nestojí učitel na dozoru (nebo že má dobrou náladu).</p>
     <p>Pozor na auta na Hartigově, Českobrodské a Spojovací a na tramvaje. Na velké křižovatce se vyplatí počkat, až budou mít auta červenou. Cestou sbírej mince.</p>
-    <div class="btns"><button id="bStart">Vyrazit</button><button class="alt" id="bLeaderboardStart">Leaderboard</button></div>
+    <div class="btns"><button id="bStart">Vyrazit</button><button id="bWinter">❄️ Zimní ráno – napadl sníh</button><button class="alt" id="bLeaderboardStart">Leaderboard</button></div>
     <p id="best" style="color:var(--mute);font-size:14px"></p>
   </div></div>
   <div class="ov" id="ovShop"><div class="card">
@@ -184,7 +186,7 @@ const gParked=grid(parked,p=>({x0:p.x-20,y0:p.y-20,x1:p.x+20,y1:p.y+20}));
 
 // --- state
 let P,kuba,hist,coins,money,clock,tm,stage_,carry,boost,inv,shake,lastSafe,running,paused,best=0,toastT=0,keys={},joy=null,peds,pigeons,cars=[],trams=[],tramT=0,shopArmed=true,ann={},frontBlocked=false,teacherOutcome=null,muted=false,lastHudKey='';
-try{best=+localStorage.getItem('jarovBest')||0;muted=localStorage.getItem('jarovMute')==='1'}catch(e){}
+let bestW=0;try{best=+localStorage.getItem('jarovBest')||0;bestW=+localStorage.getItem('jarovBestWinter')||0;muted=localStorage.getItem('jarovMute')==='1'}catch(e){}
 const API='/api/leaderboard';
 // crypto.randomUUID exists only in secure contexts (https/localhost) – fall back to Math.random on plain http
 const uuid=()=>window.crypto&&crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c=='x'?r:r&3|8).toString(16)});
@@ -207,7 +209,7 @@ const missions=[
 ];
 function walkable(x,y){return !solid(x,y,12)}
 function reset(){
- seed=99;P={x:HOME.x,y:HOME.y,r:10,dir:-Math.PI/2,step:0};kuba={x:HOME.x,y:HOME.y+18};hist=[];money=40;clock=START;tm=0;stage_=0;carry=false;boost=0;inv=0;shake=0;shopArmed=true;ann={};frontBlocked=false;teacherOutcome=null;lastSafe={x:P.x,y:P.y};cars=[];trams=[];tramT=3;lastHudKey='';
+ seed=99;P={x:HOME.x,y:HOME.y,r:10,dir:-Math.PI/2,step:0,vx:0,vy:0};prints=[];kuba={x:HOME.x,y:HOME.y+18};hist=[];money=40;clock=START;tm=0;stage_=0;carry=false;boost=0;inv=0;shake=0;shopArmed=true;ann={};frontBlocked=false;teacherOutcome=null;lastSafe={x:P.x,y:P.y};cars=[];trams=[];tramT=3;lastHudKey='';
  // Generate coins strictly on accessible footways or roads (never inside closed courtyards)
  coins=[];
  for(let i=0;i<4000&&coins.length<45;i++){
@@ -247,7 +249,7 @@ function stepVeh(k,dt,list){const l=k.l;let v=k.max;const front=k.s+k.len/2;
 
 function stepCars(dt,warm){
  tm+=dt;
- for(const l of lanes){if(l.L<150)continue;l.t-=dt;if(l.t<=0){l.t=l.f?1.4+rnd()*2.8:7+rnd()*12;const[x,y]=at(l,0);if((warm||!vis(x,y))&&!cars.some(k=>k.l==l&&k.s<70)){const bus=l.f&&rnd()<.1;cars.push({l,s:0,len:bus?64:30,w:bus?16:14,c:bus?'#c1121f':carCols[Math.floor(rnd()*9)],bus,v:0,max:(l.f?120:75)*(bus?.85:1)*(.85+rnd()*.3),stuck:0,x,y,a:0})}}}
+ for(const l of lanes){if(l.L<150)continue;l.t-=dt;if(l.t<=0){l.t=l.f?1.4+rnd()*2.8:7+rnd()*12;const[x,y]=at(l,0);if((warm||!vis(x,y))&&!cars.some(k=>k.l==l&&k.s<70)){const bus=l.f&&rnd()<.1;cars.push({l,s:0,len:bus?64:30,w:bus?16:14,c:bus?'#c1121f':carCols[Math.floor(rnd()*9)],bus,v:0,max:(l.f?120:75)*(bus?.85:1)*(winter?.8:1)*(.85+rnd()*.3),stuck:0,x,y,a:0})}}}
  for(const k of cars)stepVeh(k,dt,cars);
  cars=cars.filter(k=>k.s<k.l.L+20);
  tramT-=dt;if(tramT<=0){tramT=22;trams.push({l:tramL[0],s:-60,len:84,w:16,max:85,v:0,stuck:9,leg:0,wait:0,x:0,y:0,a:0})}
@@ -276,8 +278,20 @@ function update(dt){
  let dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
  if(joy&&joy.on){const jx=joy.x-joy.ox,jy=joy.y-joy.oy,m=Math.hypot(jx,jy);if(m>8){dx=jx/Math.max(m,40);dy=jy/Math.max(m,40)}}
  const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}
- const sp=160*(boost>0?1.45:1)*(carry?.82:1);
- if(m>.05){
+ const sp=160*(boost>0?1.45:1)*(carry?.82:1)*(winter?.8:1);
+ if(winter){
+  // On snow you speed up and stop slowly, so you glide a bit after letting go
+  if(solid(P.x,P.y,P.r))unstick();
+  const kk=Math.min(1,dt*(m>.05?3.2:1.4));
+  P.vx+=(dx*sp-P.vx)*kk;P.vy+=(dy*sp-P.vy)*kk;
+  if(Math.hypot(P.vx,P.vy)>3){
+   if(!slideMove(P.vx*dt,P.vy*dt)){P.vx*=.4;P.vy*=.4}
+   if(m>.05){P.dir=Math.atan2(dy,dx);P.step+=dt*10}
+   const lp=prints[prints.length-1];if(!lp||Math.hypot(lp.x-P.x,lp.y-P.y)>13){const side=prints.length%2?1:-1,a=Math.atan2(P.vy,P.vx);prints.push({x:P.x-Math.sin(a)*4*side,y:P.y+Math.cos(a)*4*side,a});if(prints.length>90)prints.shift()}
+   const lh=hist[hist.length-1];if(!lh||Math.hypot(lh.x-P.x,lh.y-P.y)>3)hist.push({x:P.x,y:P.y});if(hist.length>200)hist.shift();
+  }else{P.vx=0;P.vy=0}
+ }
+ else if(m>.05){
   const nx=P.x+dx*sp*dt,ny=P.y+dy*sp*dt;
   if(!solid(nx,P.y,P.r))P.x=nx;
   if(!solid(P.x,ny,P.r))P.y=ny;
@@ -301,7 +315,7 @@ function update(dt){
   const checkVeh=k=>{
    const hitP=vehHit(k,P.x,P.y,P.r),hitK=stage_<=1&&vehHit(k,kuba.x,kuba.y,7);
    if(hitP||hitK){
-    clock+=240;inv=1.8;shake=8;P.x=lastSafe.x;P.y=lastSafe.y;kuba.x=P.x;kuba.y=P.y;hist=[];
+    clock+=240;inv=1.8;shake=8;P.x=lastSafe.x;P.y=lastSafe.y;P.vx=P.vy=0;kuba.x=P.x;kuba.y=P.y;hist=[];
     beep(220,.35,'sawtooth',.08);beep(180,.35,'sawtooth',.06);
     toast(k.leg!==undefined?'Cink cink! Tramvaj tě málem smetla. −4 minuty':hitK?'Kubo, pozor! Řidič zabrzdil na poslední chvíli. −4 minuty':'Túúút! Málem tě srazilo auto. −4 minuty');
     return true;
@@ -337,6 +351,27 @@ function update(dt){
  if(running&&clock>=GIVEUP)finish(false);
 }
 
+// Winter movement: try the full step; when a wall is in the way, slide along it;
+// at a corner, bend the direction a little so you glide around the building instead of getting stuck.
+function slideMove(mx,my){
+ const r=P.r,L=Math.hypot(mx,my);if(L<1e-6)return false;
+ if(!solid(P.x+mx,P.y+my,r)){P.x+=mx;P.y+=my;return true}
+ let nx=0,ny=0;
+ for(let i=0;i<12;i++){const a=i*Math.PI/6,cx=Math.cos(a),cy=Math.sin(a);if(solid(P.x+cx*(r+4),P.y+cy*(r+4),1)){nx-=cx;ny-=cy}}
+ const nl=Math.hypot(nx,ny);
+ if(nl>0){nx/=nl;ny/=nl;const d=mx*nx+my*ny;
+  if(d<0){let tx=mx-d*nx,ty=my-d*ny;const tl=Math.hypot(tx,ty);
+   // keep at least half of your speed along the wall, so you really glide past it
+   if(tl>.02&&tl<L*.5){tx*=L*.5/tl;ty*=L*.5/tl}
+   if(Math.hypot(tx,ty)>.02&&!solid(P.x+tx,P.y+ty,r)){P.x+=tx;P.y+=ty;const vn=P.vx*nx+P.vy*ny;if(vn<0){P.vx-=vn*nx;P.vy-=vn*ny}return true}}}
+ const a0=Math.atan2(my,mx),sp=Math.hypot(P.vx,P.vy);
+ for(const da of[.35,-.35,.7,-.7,1.05,-1.05,1.4,-1.4]){const a=a0+da,sx=Math.cos(a)*L*.85,sy=Math.sin(a)*L*.85;
+  if(!solid(P.x+sx,P.y+sy,r)){P.x+=sx;P.y+=sy;P.vx=Math.cos(a)*sp*.9;P.vy=Math.sin(a)*sp*.9;return true}}
+ return false;
+}
+// If you ever end up overlapping a building, step out to the nearest free spot
+function unstick(){for(let rr=4;rr<120;rr+=4)for(let a=0;a<6.28;a+=.4){const x=P.x+Math.cos(a)*rr,y=P.y+Math.sin(a)*rr;if(!solid(x,y,P.r)){P.x=x;P.y=y;return}}}
+
 // Where you can go now: the last mission has two entrances, the main one is risky after 7:40
 function targets(){
  const ms=missions[stage_];if(!ms)return[];
@@ -348,7 +383,7 @@ const risky=k=>k==='front'&&clock>=FRONT;
 
 // Main entrance after 7:40: a teacher on duty may (or may not) be there, and may (or may not) be in the mood
 function meetTeacher(){
- paused=true;keys={};joy=null;
+ paused=true;keys={};joy=null;P.vx=P.vy=0;
  const present=Math.random()<.6,mood=Math.random()<(clock<BELL?.5:.3);
  let t,p,btn;
  if(!present){t='Nikdo tu není!';p='Chodba u hlavního vchodu je prázdná. Proklouzl jsi dovnitř, než si tě kdo všiml.';teacherOutcome='sneak';btn='Rychle do třídy'}
@@ -372,7 +407,7 @@ function arrive(k){
  else if(k=='front'){if(clock<FRONT)finish(true,'front');else meetTeacher()}
  else if(k=='sos')finish(true,'back');
 }
-function openShop(){paused=true;$('shopMsg').textContent='';refreshShop();$('ovShop').classList.add('on');$('bRoll').focus()}
+function openShop(){paused=true;P.vx=P.vy=0;$('shopMsg').textContent='';refreshShop();$('ovShop').classList.add('on');$('bRoll').focus()}
 function refreshShop(){$('bRoll').disabled=money<30;$('bEnergy').disabled=money<29||boost>0;if(money<30)$('shopMsg').textContent='Na rohlíky nemáš. Posbírej venku mince a vrať se.'}
 function leaveShop(){$('ovShop').classList.remove('on');paused=false;shopArmed=false;hist=[];last=performance.now()}
 $('bRoll').onclick=()=>{if(money<30)return;money-=30;beep(700,.1);if(stage_==0){stage_=1;updMission();toast('Máš svačinu. Teď hurá s Kubou do ZŠ Chmelnice!')}leaveShop()};
@@ -392,14 +427,23 @@ function finish(ok,how){running=false;joy=null;pendingScore=null;$('scoreSubmit'
   else if(how!=='back'){g=3;t='Pozdě, ale prošlo to'}
   else{g=left>=-10?4:5;t='Pozdní příchod'}
   p=via+' '+(left>=0?`Do zvonění ${left} min navíc. `:`Přišel jsi o ${-left} min pozdě. `)+`V kapse ti zbylo ${money} Kč.`+(clock<FRONT?` Bonus za příchod do 7:40: +${EARLY_BONUS}.`:'');
-  sc=liveScore();if(sc>best){best=sc;try{localStorage.setItem('jarovBest',best)}catch(e){}p+=` Nový osobní rekord: ${sc} bodů!`}else p+=` Body: ${sc} (osobní rekord ${best}).`;
-  pendingScore={score:sc};$('scoreSubmit').hidden=false;$('nickname').value='';$('scoreStatus').textContent='Zadej přezdívku a ulož svůj výsledek do veřejného žebříčku.';
+  // winter and normal mode keep separate personal records
+  sc=liveScore();const rec=winter?bestW:best;
+  if(sc>rec){if(winter)bestW=sc;else best=sc;try{localStorage.setItem(winter?'jarovBestWinter':'jarovBest',sc)}catch(e){}p+=` Nový ${winter?'zimní ':''}osobní rekord: ${sc} bodů!`}else p+=` Body: ${sc} (${winter?'zimní ':''}osobní rekord ${rec}).`;
+  // the public leaderboard is for the normal game only – winter scores are not comparable
+  if(winter)$('myRank').textContent='Zimní výsledky se do veřejného žebříčku neukládají.';
+  else{pendingScore={score:sc};$('scoreSubmit').hidden=false;$('nickname').value='';$('scoreStatus').textContent='Zadej přezdívku a ulož svůj výsledek do veřejného žebříčku.'}
  }
  $('endT').textContent=t;$('endG').textContent=g;$('endP').textContent=p;$('ovEnd').classList.add('on');beep(ok?880:200,.4,'triangle',.08)}
 
 // --- drawing & offscreen static world layer
 let vw=0,vh=0,dpr=1,camX=0,camY=0,zoom=1,mini=null,bgLayer=null;
 const ACOL={paved:'#c9c2b6',school:'#d9cfb4',grass:'#86b863',park:'#7cb35c',garden:'#8fbf62',forest:'#5f9a48',build:'#c4a882',parking:'#9a9ea5',pitch:'#4f9d69',play:'#d9b26f',pool:'#58b4e0'};
+// Winter variant: everything under snow
+const ACOL_W={paved:'#e3e8ee',school:'#eef2f6',grass:'#f6f9fb',park:'#f0f5f8',garden:'#f3f7fa',forest:'#dde7ee',build:'#e9e5de',parking:'#cdd4db',pitch:'#e8f0f6',play:'#efe9e0',pool:'#bcd6e6'};
+let winter=false,prints=[],flakes=[],lastSnowT=0;
+function makeFlakes(){flakes=[];for(let i=0;i<140;i++)flakes.push({x:Math.random()*(vw||800),y:Math.random()*(vh||600),r:1+Math.random()*2.2,v:28+Math.random()*50,w:.5+Math.random()*1.5,p:Math.random()*6,o:.5+Math.random()*.5})}
+function setMode(w){if(w===winter)return;winter=w;stage.classList.toggle('winter',w);prints=[];makeFlakes();buildBgLayer();buildMini();showBest()}
 const BCOL={pan:['#d8d2c6','#e8a87c'],house:['#c97b5a','#8c4a32'],garage:['#b4b4b0','#8d8d88'],other:['#d6d0c4','#a59d90'],kauf:['#eef0f2','#d7262b'],auto:['#cfd8de','#2d6a8f'],sos:['#c7684f','#8f3a29'],sosl:['#d58a64','#a5532f'],campus:['#d9a083','#a86a4f'],zs:['#f2c14e','#d08c1f'],zs2:['#f5d27e','#d0a03f'],home:['#ffe0b5','#e07a3f']};
 const PAN=['#e8a87c','#8fb8de','#f4d35e','#9cc5a1','#b8a1d9','#f2b5a0'];
 B.forEach((b,i)=>{b.col=BCOL[b.k]||BCOL.other;if(b.k=='pan')b.col=['#d8d2c6',PAN[i%PAN.length]]});
@@ -414,9 +458,10 @@ function buildBgLayer(){
  c.width=W+M*2;c.height=H+M*2;
  const g=c.getContext('2d');
  g.translate(M,M);
- g.fillStyle='#7aa85a';g.fillRect(-M,-M,c.width,c.height);
+ const AC=winter?ACOL_W:ACOL;
+ g.fillStyle=winter?'#f2f6f9':'#7aa85a';g.fillRect(-M,-M,c.width,c.height);
  for(const a of AR){
-  g.fillStyle=ACOL[a.k];polyPath(g,a.p,1);g.fill();
+  g.fillStyle=AC[a.k];polyPath(g,a.p,1);g.fill();
   if(a.k=='pitch'){g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;g.stroke()}
   if(a.k=='build'){
    g.save();g.clip();g.strokeStyle='rgba(120,90,50,.35)';g.lineWidth=6;
@@ -426,9 +471,11 @@ function buildBgLayer(){
   }
  }
  g.lineCap='round';g.lineJoin='round';
- for(const p of PA){g.strokeStyle=p.h=='service'?'#b3aea5':p.h=='track'||p.h=='path'?'#cdb88f':'#e4ddcf';g.lineWidth=p.w;polyPath(g,p.p);g.stroke()}
- g.strokeStyle='#d5cec2';for(const r of RD){g.lineWidth=r.w+12;polyPath(g,r.p);g.stroke()}
- g.strokeStyle='#41454d';for(const r of RD){g.lineWidth=r.w;polyPath(g,r.p);g.stroke()}
+ // winter: shovelled paths are grey-blue on white snow, roads are slushy with snow banks along the kerb
+ for(const p of PA){g.strokeStyle=winter?(p.h=='service'?'#aeb8c3':p.h=='track'||p.h=='path'?'#dfe5eb':'#cbd4dd'):(p.h=='service'?'#b3aea5':p.h=='track'||p.h=='path'?'#cdb88f':'#e4ddcf');g.lineWidth=p.w;polyPath(g,p.p);g.stroke()}
+ g.strokeStyle=winter?'#ffffff':'#d5cec2';for(const r of RD){g.lineWidth=r.w+12;polyPath(g,r.p);g.stroke()}
+ g.strokeStyle=winter?'#59606c':'#41454d';for(const r of RD){g.lineWidth=r.w;polyPath(g,r.p);g.stroke()}
+ if(winter){g.strokeStyle='rgba(225,232,240,.35)';g.setLineDash([3,9]);for(const r of RD){g.lineWidth=r.w*.7;polyPath(g,r.p);g.stroke()}g.setLineDash([])}
  g.setLineDash([16,14]);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=1.5;for(const r of RD)if(!r.ow&&r.w>=30){polyPath(g,r.p);g.stroke()}g.setLineDash([]);
  // tram tracks + platforms
  g.strokeStyle='#22252a';g.lineWidth=1.5;for(const p of TR)for(const o of[-3.5,3.5]){const l=mkLane(p,o,0,0,1).p;polyPath(g,l);g.stroke()}
@@ -463,9 +510,9 @@ function drawKid(x,y,r,shirt,dir,step,bag){
  ctx.fillStyle='#5a3825';ctx.beginPath();ctx.arc(0,-r*.05,r*.6,0,Math.PI);ctx.fill();ctx.restore()
 }
 function buildMini(){const mw=vw<600?130:210,mh=Math.round(mw*H/W),c=document.createElement('canvas');c.width=mw*dpr;c.height=mh*dpr;const g=c.getContext('2d'),k=mw/W*dpr;
- g.fillStyle='#7aa85a';g.fillRect(0,0,c.width,c.height);g.lineCap='round';g.strokeStyle='#3b3f47';
+ g.fillStyle=winter?'#e8eef3':'#7aa85a';g.fillRect(0,0,c.width,c.height);g.lineCap='round';g.strokeStyle=winter?'#59606c':'#3b3f47';
  for(const r of RD){g.lineWidth=Math.max(1.5,r.w*k*.8);g.beginPath();r.p.forEach(([x,y],i)=>i?g.lineTo(x*k,y*k):g.moveTo(x*k,y*k));g.stroke()}
- for(const b of B){g.fillStyle=b.k=='pan'||b.k=='other'||b.k=='garage'||b.k=='house'?'#cfc8bb':b.col[1];g.beginPath();b.p.forEach(([x,y],i)=>i?g.lineTo(x*k,y*k):g.moveTo(x*k,y*k));g.fill()}
+ for(const b of B){g.fillStyle=b.k=='pan'||b.k=='other'||b.k=='garage'||b.k=='house'?(winter?'#bcc6cf':'#cfc8bb'):b.col[1];g.beginPath();b.p.forEach(([x,y],i)=>i?g.lineTo(x*k,y*k):g.moveTo(x*k,y*k));g.fill()}
  mini={c,mw,mh}
 }
 
@@ -492,8 +539,11 @@ function draw(){
   ctx.fillStyle=g?'#2ee66b':'#333';ctx.beginPath();ctx.arc(x,y+10,3.8,0,7);ctx.fill();
  });
 
- // Parked cars via spatial grid
- for(const p of queryBox(gParked,v0))drawVeh(p.x,p.y,Math.PI/2,28,13,p.c,'car');
+ // Footprints in the snow (winter only), fading with age
+ if(winter)for(let i=0;i<prints.length;i++){const f=prints[i];ctx.fillStyle=`rgba(110,130,155,${.35*(i+1)/prints.length})`;ctx.beginPath();ctx.ellipse(f.x,f.y,3.2,2,f.a,0,7);ctx.fill()}
+
+ // Parked cars via spatial grid (in winter with snow on the roof)
+ for(const p of queryBox(gParked,v0)){drawVeh(p.x,p.y,Math.PI/2,28,13,p.c,'car');if(winter){ctx.fillStyle='rgba(255,255,255,.92)';rr(p.x-5.5,p.y-11,11,22,4);ctx.fill()}}
 
  // Coins
  ctx.textAlign='center';
@@ -506,8 +556,8 @@ function draw(){
 
  // Buildings via spatial grid
  const visBuildings=queryBox(gB,v0);
- for(const b of visBuildings){ctx.fillStyle='rgba(0,0,0,.26)';ctx.save();ctx.translate(7,9);path(b.p,1);ctx.fill();ctx.restore();
-  ctx.fillStyle=b.col[0];path(b.p,1);ctx.fill();ctx.strokeStyle=b.col[1];ctx.lineWidth=b.k=='garage'?1.5:4;ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1;ctx.stroke()}
+ for(const b of visBuildings){ctx.fillStyle=winter?'rgba(60,85,120,.22)':'rgba(0,0,0,.26)';ctx.save();ctx.translate(7,9);path(b.p,1);ctx.fill();ctx.restore();
+  ctx.fillStyle=winter?'#fbfcfe':b.col[0];path(b.p,1);ctx.fill();ctx.strokeStyle=b.col[1];ctx.lineWidth=b.k=='garage'?1.5:4;ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1;ctx.stroke()}
  for(const b of visBuildings)if(b.n){const w=b.b.x1-b.b.x0,fs=b.k=='kauf'?32:Math.max(12,Math.min(22,w/9));ctx.font=`800 ${fs}px Rubik`;ctx.fillStyle=b.k=='kauf'?'#d7262b':'rgba(30,30,35,.85)';ctx.fillText(b.n,b.c[0],b.c[1]+fs/3)}
  ctx.font='600 12px Rubik';ctx.fillStyle='rgba(25,25,30,.75)';for(const[n,x,y]of MAP.poi)if(x>v0.x0&&x<v0.x1&&y>v0.y0&&y<v0.y1)ctx.fillText(n,x,y);
 
@@ -524,10 +574,15 @@ function draw(){
 
  // Pigeons & trees via spatial grid
  for(const g of pigeons){if(g.fly>3)continue;ctx.fillStyle='#8d99ae';ctx.beginPath();const w=g.fly?Math.sin(t*30)*6+8:4;ctx.ellipse(g.x,g.y,w,3,Math.atan2(g.vy,g.vx),0,7);ctx.fill();ctx.fillStyle='#5c677d';ctx.beginPath();ctx.arc(g.x,g.y,2.5,0,7);ctx.fill()}
- for(const tr of queryBox(gTrees,v0)){const see=Math.hypot(tr.x-P.x,tr.y-P.y)<tr.r+16||(stage_<=1&&Math.hypot(tr.x-kuba.x,tr.y-kuba.y)<tr.r+12);ctx.globalAlpha=see?.4:1;ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.arc(tr.x+7,tr.y+9,tr.r,0,7);ctx.fill();ctx.fillStyle=tr.c;ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,200,.18)';ctx.beginPath();ctx.arc(tr.x-tr.r*.3,tr.y-tr.r*.3,tr.r*.55,0,7);ctx.fill()}ctx.globalAlpha=1;
+ for(const tr of queryBox(gTrees,v0)){const see=Math.hypot(tr.x-P.x,tr.y-P.y)<tr.r+16||(stage_<=1&&Math.hypot(tr.x-kuba.x,tr.y-kuba.y)<tr.r+12);ctx.globalAlpha=see?.4:1;ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.arc(tr.x+7,tr.y+9,tr.r,0,7);ctx.fill();if(winter){ctx.fillStyle='#2f5a3c';ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,7);ctx.fill();ctx.fillStyle='#f4f8fb';ctx.beginPath();ctx.arc(tr.x-tr.r*.18,tr.y-tr.r*.22,tr.r*.74,0,7);ctx.fill()}
+  else{ctx.fillStyle=tr.c;ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,200,.18)';ctx.beginPath();ctx.arc(tr.x-tr.r*.3,tr.y-tr.r*.3,tr.r*.55,0,7);ctx.fill()}}ctx.globalAlpha=1;
 
  // Screen-space UI (navigation arrow, minimap, touch joystick)
  ctx.setTransform(dpr,0,0,dpr,0,0);
+ // falling snow
+ if(winter){const fdt=Math.min(.05,t-(lastSnowT||t));lastSnowT=t;ctx.fillStyle='rgba(255,255,255,.9)';
+  for(const f of flakes){f.y+=f.v*fdt;f.x+=Math.sin(t*f.w+f.p)*12*fdt;if(f.y>vh+4){f.y=-4;f.x=Math.random()*vw}if(f.x<-4)f.x=vw+4;else if(f.x>vw+4)f.x=-4;ctx.globalAlpha=f.o;ctx.fillStyle='rgba(90,115,150,.45)';ctx.beginPath();ctx.arc(f.x+.8,f.y+.8,f.r,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill()}
+  ctx.globalAlpha=1}
  for(const key of tg){const d=doors[key],ex=(d.x-camX)*z,ey=(d.y-camY)*z;if(ex<0||ey<0||ex>vw||ey>vh){const a=Math.atan2(ey-vh/2,ex-vw/2),R=Math.min(vw,vh)/2-40,ax=vw/2+Math.cos(a)*R,ay=vh/2+Math.sin(a)*R;ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.fillStyle=risky(key)?'#ff9f43':'#ffd166';ctx.strokeStyle='#1c1e22';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(22,0);ctx.lineTo(-12,-14);ctx.lineTo(-4,0);ctx.lineTo(-12,14);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
   ctx.font='600 13px Rubik';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=3;const dist=Math.round(Math.hypot(d.x-P.x,d.y-P.y)/2.6),tx=ax-Math.cos(a)*36,ty=ay-Math.sin(a)*36+4;ctx.strokeText(`${d.n} · ${dist} m`,tx,ty);ctx.fillText(`${d.n} · ${dist} m`,tx,ty)}}
  if(mini){const{c,mw,mh}=mini,mx=vw-mw-10,my=10,k=mw/W;ctx.fillStyle='rgba(20,22,26,.8)';rr(mx-4,my-4,mw+8,mh+8,8);ctx.fill();ctx.drawImage(c,mx,my,mw,mh);
@@ -572,12 +627,13 @@ cv.addEventListener('pointerdown',e=>{if(!running||paused)return;const p=pt(e);j
 cv.addEventListener('pointermove',e=>{if(joy&&joy.id==e.pointerId){const p=pt(e);joy.x=p.x;joy.y=p.y}});
 const up=e=>{if(joy&&joy.id==e.pointerId)joy=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
-function start(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume()}catch(e){}reset();running=true;paused=false;$('bHudPause').textContent='⏸';['ovStart','ovEnd','ovPause','ovShop','ovTeacher','ovLeaderboard'].forEach(i=>$(i).classList.remove('on'));keys={};joy=null;last=performance.now();toast('Vyraž! Kaufland je na severovýchod odsud.')}
-$('bStart').onclick=start;$('bAgain').onclick=start;$('bResume').onclick=togglePause;
+function start(mode){if(typeof mode==='boolean')setMode(mode);try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume()}catch(e){}reset();running=true;paused=false;$('bHudPause').textContent='⏸';['ovStart','ovEnd','ovPause','ovShop','ovTeacher','ovLeaderboard'].forEach(i=>$(i).classList.remove('on'));keys={};joy=null;last=performance.now();toast(winter?'Přes noc napadl sníh! Jdeš pomaleji a klouže to. Kaufland je na severovýchod.':'Vyraž! Kaufland je na severovýchod odsud.',winter?3.5:2.6)}
+$('bStart').onclick=()=>start(false);$('bWinter').onclick=()=>start(true);$('bAgain').onclick=()=>start(winter);$('bResume').onclick=togglePause;
 // Restart mid-game: start over from 7:00 at home (only while a game is running)
 function restart(){if(!running)return;start();$('bRestart').blur()}
 $('bRestart').onclick=restart;$('bPauseRestart').onclick=restart;
-if(best)$('best').textContent=`Tvůj osobní rekord: ${best} bodů`;
+function showBest(){$('best').textContent=[best?`Osobní rekord: ${best} bodů`:'',bestW?`zimní rekord: ${bestW} bodů`:''].filter(Boolean).join(' · ')}
+showBest();
 $('bLeaderboardStart').setAttribute('type','button');
 buildBgLayer();resize();reset();
 // street labels are baked into the background – redraw once the Rubik font has actually loaded
