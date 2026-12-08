@@ -21,7 +21,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hud{position:absolute;left:10px;top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none;max-width:calc(100% - 210px)}
 .chip{background:rgba(20,22,26,.82);color:#fff;border-radius:10px;padding:6px 12px;font-weight:600;font-size:15px;white-space:nowrap}
 .chip b{font-size:20px;font-variant-numeric:tabular-nums}
-.chip.late b{color:#ff6b6b}
+.chip.late b{color:#ff6b6b}.chip.warn b{color:#ffb347}
 .hud-btn{pointer-events:auto;background:rgba(20,22,26,.82);color:#fff;border:0;border-radius:10px;min-height:36px;padding:4px 10px;font:600 15px Rubik,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .hud-btn:hover{background:rgba(40,44,52,.92)}
 .mission{position:absolute;left:10px;bottom:10px;max-width:min(460px,calc(100% - 20px));background:rgba(20,22,26,.85);color:#fff;border-radius:12px;padding:10px 14px;pointer-events:none;font-size:15px}
@@ -51,9 +51,9 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
 <div class="stage" id="stage">
   <canvas id="c"></canvas>
   <div class="hud">
-    <div class="chip" id="clk">🕖 <b>7:15</b></div>
+    <div class="chip" id="clk">🕖 <b>7:00</b></div>
     <div class="chip" id="money">💰 <b>40 Kč</b></div>
-    <div class="chip" id="score" title="Průběžné skóre: minuty do zvonění × 100 + peníze">⭐ <b>4540</b></div>
+    <div class="chip" id="score" title="Průběžné skóre: minuty do zvonění (7:45) × 100 + peníze, do 7:40 bonus +300">⭐ <b>4840</b></div>
     <button class="hud-btn" id="bMute" title="Zvuk (M)" aria-label="Zvuk">🔊</button>
     <button class="hud-btn" id="bHudPause" title="Pauza (P)" aria-label="Pauza">⏸</button>
     <button class="hud-btn" id="bRestart" title="Restart hry (R)" aria-label="Restart hry">↻</button>
@@ -62,13 +62,14 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
   <div class="toast" id="toast"></div>
   <div class="ov on" id="ovStart"><div class="card">
     <h2>Ráno na Jarově</h2>
-    <p>Je 7:15 a ty jsi zase zaspal. Mamka ti na stole nechala 40 Kč a vzkaz:</p>
+    <p>Je 7:00 a ty jsi zase zaspal. Mamka ti na stole nechala 40 Kč a vzkaz:</p>
     <ul>
       <li>kup v Kauflandu svačinu pro sebe a bráchu Kubu,</li>
       <li>odveď Kubu do ZŠ Chmelnice,</li>
       <li>v Auto Jarov vyzvedni díl pro školní dílnu,</li>
-      <li>a v 8:00 seď v lavici v SOŠ Jarov v Učňovské!</li>
+      <li>a v 7:45 seď v lavici v SOŠ Jarov v Učňovské!</li>
     </ul>
+    <p>Do 7:40 můžeš do školy hlavním vchodem. Pak už jen zadem – nebo zkus hlavní vchod a doufej, že tam nestojí učitel na dozoru (nebo že má dobrou náladu).</p>
     <p>Pozor na auta na Hartigově, Českobrodské a Spojovací a na tramvaje. Na velké křižovatce se vyplatí počkat, až budou mít auta červenou. Cestou sbírej mince.</p>
     <div class="btns"><button id="bStart">Vyrazit</button><button class="alt" id="bLeaderboardStart">Leaderboard</button></div>
     <p id="best" style="color:var(--mute);font-size:14px"></p>
@@ -82,6 +83,11 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
       <button class="alt" id="bLeave">Odejít</button>
     </div>
     <p id="shopMsg" style="color:var(--mute);font-size:14px"></p>
+  </div></div>
+  <div class="ov" id="ovTeacher"><div class="card">
+    <h2 id="teacherT">Hlavní vchod</h2>
+    <p id="teacherP"></p>
+    <div class="btns"><button id="bTeacher">Pokračovat</button></div>
   </div></div>
   <div class="ov" id="ovPause"><div class="card"><h2>Pauza</h2><p>Hodiny stojí. Zatím.</p><div class="btns"><button id="bResume">Pokračovat</button><button class="alt" id="bPauseRestart">Začít znovu</button></div></div></div>
   <div class="ov" id="ovEnd"><div class="card">
@@ -117,7 +123,9 @@ const B=MAP.b.map(([k,n,f])=>{const p=pts(f);return{k,n,p,b:bb(p),c:cen(p)}});
 const AR=MAP.a.map(([k,f])=>{const p=pts(f);return{k,p,b:bb(p)}});
 const RD=MAP.r.map(([w,ow,f])=>({w,ow,p:pts(f)}));
 const PA=MAP.p.map(([w,h,f])=>({w,h,p:pts(f)}));
-const doors={kauf:{...xy(MAP.doors.kauf),n:'Kaufland'},zs:{...xy(MAP.doors.zs),n:'ZŠ Chmelnice'},auto:{...xy(MAP.doors.auto),n:'Auto Jarov'},sos:{...xy(MAP.doors.sos),n:'SOŠ Jarov'}};
+const doors={kauf:{...xy(MAP.doors.kauf),n:'Kaufland'},zs:{...xy(MAP.doors.zs),n:'ZŠ Chmelnice'},auto:{...xy(MAP.doors.auto),n:'Auto Jarov'},sos:{...xy(MAP.doors.sos),n:'SOŠ – zadní vchod'},
+ // main entrance: middle of the west side, where the pedestrian path from Učňovská ends
+ front:{x:2106,y:983,n:'SOŠ – hlavní vchod'}};
 function xy(a){return{x:a[0],y:a[1]}}
 const HOME=xy(MAP.doors.home),C=xy(MAP.center);
 
@@ -175,7 +183,7 @@ const gTrees=grid(trees,t=>({x0:t.x-t.r-8,y0:t.y-t.r-8,x1:t.x+t.r+12,y1:t.y+t.r+
 const gParked=grid(parked,p=>({x0:p.x-20,y0:p.y-20,x1:p.x+20,y1:p.y+20}));
 
 // --- state
-let P,kuba,hist,coins,money,clock,tm,stage_,carry,boost,inv,shake,lastSafe,running,paused,best=0,toastT=0,keys={},joy=null,peds,pigeons,cars=[],trams=[],tramT=0,shopArmed=true,muted=false,lastHudKey='';
+let P,kuba,hist,coins,money,clock,tm,stage_,carry,boost,inv,shake,lastSafe,running,paused,best=0,toastT=0,keys={},joy=null,peds,pigeons,cars=[],trams=[],tramT=0,shopArmed=true,ann={},frontBlocked=false,teacherOutcome=null,muted=false,lastHudKey='';
 try{best=+localStorage.getItem('jarovBest')||0;muted=localStorage.getItem('jarovMute')==='1'}catch(e){}
 const API='/api/leaderboard';
 // crypto.randomUUID exists only in secure contexts (https/localhost) – fall back to Math.random on plain http
@@ -187,17 +195,19 @@ let lbFrom='ovStart';
 function showLeaderboard(){lbFrom=$('ovEnd').classList.contains('on')?'ovEnd':'ovStart';['ovStart','ovEnd','ovLeaderboard'].forEach(id=>$(id).classList.remove('on'));$('ovLeaderboard').classList.add('on');loadLeaderboard();$('bLeaderboardClose').focus()}
 $('bLeaderboardStart').onclick=showLeaderboard;$('bLeaderboardEnd').onclick=showLeaderboard;$('bLeaderboardClose').onclick=()=>{$('ovLeaderboard').classList.remove('on');$(lbFrom).classList.add('on')};
 $('scoreForm').addEventListener('submit',async e=>{e.preventDefault();if(!pendingScore)return;const nickname=$('nickname').value.trim();const btn=$('scoreSend');btn.disabled=true;$('scoreStatus').textContent='Ukládám výsledek…';try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({playerId,nickname,score:pendingScore.score})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Výsledek se nepodařilo uložit.');$('scoreStatus').textContent='Výsledek uložen. Tvůj nejlepší výsledek: '+d.score+' bodů.';$('myRank').textContent='Tvoje aktuální pořadí: '+d.rank+'. místo';$('scoreSubmit').hidden=true}catch(err){$('scoreStatus').textContent=err.message+' Zkus to znovu.'}finally{btn.disabled=false}});
-const START=7*3600+15*60,BELL=8*3600,RATE=32;
+// Lessons start 7:45. Until 7:40 the main entrance is open; later only the back door is safe.
+const START=7*3600,BELL=7*3600+45*60,FRONT=BELL-5*60,GIVEUP=BELL+30*60,RATE=32,EARLY_BONUS=300;
+const hm=s=>`${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,'0')}`;
 for(const d of [...Object.values(doors),HOME])if(solid(d.x,d.y,12)){found:for(let r=6;r<200;r+=6)for(let a=0;a<6.28;a+=.3){const x=d.x+Math.cos(a)*r,y=d.y+Math.sin(a)*r;if(!solid(x,y,12)){d.x=x;d.y=y;break found}}}
 const missions=[
  {k:'kauf',t:'Kup svačinu v Kauflandu',s:'Kaufland stojí u křižovatky Spojovací a Hartigovy, vchod je od parkoviště.'},
  {k:'zs',t:'Odveď Kubu do ZŠ Chmelnice',s:'Kuba jde za tebou. Škola je na západě, nad Hartigovou ulicí.'},
  {k:'auto',t:'Vyzvedni díl v Auto Jarov',s:'Auto Jarov je jižně od Českobrodské, naproti Kauflandu.'},
- {k:'sos',t:'Doraz do SOŠ Jarov do 8:00',s:'Učňovská 1. Alternátor je těžký – jdeš pomaleji.'},
+ {k:'sos',t:'Doraz do SOŠ Jarov do 7:45',s:'Do 7:40 projdeš hlavním vchodem na západní straně. Alternátor je těžký – jdeš pomaleji.'},
 ];
 function walkable(x,y){return !solid(x,y,12)}
 function reset(){
- seed=99;P={x:HOME.x,y:HOME.y,r:10,dir:-Math.PI/2,step:0};kuba={x:HOME.x,y:HOME.y+18};hist=[];money=40;clock=START;tm=0;stage_=0;carry=false;boost=0;inv=0;shake=0;shopArmed=true;lastSafe={x:P.x,y:P.y};cars=[];trams=[];tramT=3;lastHudKey='';
+ seed=99;P={x:HOME.x,y:HOME.y,r:10,dir:-Math.PI/2,step:0};kuba={x:HOME.x,y:HOME.y+18};hist=[];money=40;clock=START;tm=0;stage_=0;carry=false;boost=0;inv=0;shake=0;shopArmed=true;ann={};frontBlocked=false;teacherOutcome=null;lastSafe={x:P.x,y:P.y};cars=[];trams=[];tramT=3;lastHudKey='';
  // Generate coins strictly on accessible footways or roads (never inside closed courtyards)
  coins=[];
  for(let i=0;i<4000&&coins.length<45;i++){
@@ -214,14 +224,16 @@ function reset(){
  for(let i=0;i<80;i++)stepCars(.25,true);
  updMission();
 }
-function updMission(){const m=missions[stage_];$('mis').querySelector('span').innerHTML=m?`<b>${m.t}</b><br><span style="color:#cfd2d8;font-size:13px">${m.s}</span>`:''}
+function updMission(){const m=missions[stage_];let s=m&&m.s;
+ if(m&&m.k==='sos'&&clock>=FRONT)s=frontBlocked?'Učitel tě poslal kolem – zadní vchod je na jižní straně školy.':'Hlavní vchod už je zavřený. Zadem (jižní strana) to je jisté, předem tě může zastavit učitel na dozoru.';
+ $('mis').querySelector('span').innerHTML=m?`<b>${m.t}</b><br><span style="color:#cfd2d8;font-size:13px">${s}</span>`:''}
 function toast(t,d=2.6){const e=$('toast');e.textContent=t;e.classList.add('on');toastT=d}
 let AC=null;
 function beep(f,d=.12,type='square',v=.06){if(!AC||muted)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
 function updMuteBtn(){$('bMute').textContent=muted?'🔇':'🔊'}
 updMuteBtn();
 $('bMute').onclick=()=>{muted=!muted;updMuteBtn();try{localStorage.setItem('jarovMute',muted?'1':'0')}catch(e){}};
-$('bHudPause').onclick=()=>{if(running&&!$('ovShop').classList.contains('on'))togglePause()};
+$('bHudPause').onclick=()=>{if(running&&!modalOpen())togglePause()};
 
 // --- traffic
 function vis(x,y,m=40){return x>camX-m&&x<camX+vw/zoom+m&&y>camY-m&&y<camY+vh/zoom+m}
@@ -305,23 +317,60 @@ function update(dt){
  for(const g of pigeons){if(!g.fly&&Math.hypot(g.x-P.x,g.y-P.y)<60){g.fly=1;const a=Math.atan2(g.y-P.y,g.x-P.x)+rnd()-.5;g.vx=Math.cos(a)*220;g.vy=Math.sin(a)*220}if(g.fly){g.x+=g.vx*dt;g.y+=g.vy*dt;g.fly+=dt}}
  for(const p of peds){p.s+=p.d*p.v*dt;if(p.s<0||p.s>p.l.L){p.d*=-1;p.s=Math.max(0,Math.min(p.l.L,p.s))}}
 
+ // time announcements around the school's entrance rules
+ if(!ann.w&&clock>=FRONT-5*60){ann.w=1;toast('Za 5 minut zavírají hlavní vchod SOŠ Jarov!')}
+ if(!ann.f&&clock>=FRONT){ann.f=1;beep(440,.25,'triangle');toast('7:40 – hlavní vchod je zavřený. Zadem to je jisté, předem riskuješ učitele na dozoru.',3.5);updMission()}
+ if(!ann.b&&clock>=BELL){ann.b=1;beep(1000,.5,'triangle');toast('Zvoní! Jdeš pozdě.',2.5)}
+
  const ms=missions[stage_];
  if(ms){
-  const d=doors[ms.k],dd=Math.hypot(d.x-P.x,d.y-P.y);
-  if(dd>=55)shopArmed=true; // the shop reopens only after you walk away from the door and come back
-  if(dd<34){
-   if(ms.k==='zs'&&Math.hypot(kuba.x-P.x,kuba.y-P.y)>60){if(toastT<=0)toast('Počkej na Kubu, ať dojde až ke škole!',1.5)}
-   else if(ms.k!=='kauf'||shopArmed)arrive(ms.k);
+  for(const key of targets()){
+   const d=doors[key],dd=Math.hypot(d.x-P.x,d.y-P.y);
+   if(key==='kauf'&&dd>=55)shopArmed=true; // the shop reopens only after you walk away from the door and come back
+   if(dd<34){
+    if(key==='zs'&&Math.hypot(kuba.x-P.x,kuba.y-P.y)>60){if(toastT<=0)toast('Počkej na Kubu, ať dojde až ke škole!',1.5)}
+    else if(key!=='kauf'||shopArmed)arrive(key);
+    break;
+   }
   }
  }
- if(clock>=BELL+30*60)finish(false);
+ if(running&&clock>=GIVEUP)finish(false);
 }
+
+// Where you can go now: the last mission has two entrances, the main one is risky after 7:40
+function targets(){
+ const ms=missions[stage_];if(!ms)return[];
+ if(ms.k!=='sos')return[ms.k];
+ if(clock<FRONT)return['front','sos'];
+ return frontBlocked?['sos']:['sos','front'];
+}
+const risky=k=>k==='front'&&clock>=FRONT;
+
+// Main entrance after 7:40: a teacher on duty may (or may not) be there, and may (or may not) be in the mood
+function meetTeacher(){
+ paused=true;keys={};joy=null;
+ const present=Math.random()<.6,mood=Math.random()<(clock<BELL?.5:.3);
+ let t,p,btn;
+ if(!present){t='Nikdo tu není!';p='Chodba u hlavního vchodu je prázdná. Proklouzl jsi dovnitř, než si tě kdo všiml.';teacherOutcome='sneak';btn='Rychle do třídy'}
+ else if(mood){t='Učitel na dozoru';p=clock<BELL?'„No jo… tak běž, ať to stihneš. Ale ať se to neopakuje!“':'„Zvonilo už před chvílí. Pro dnešek tě pustím, ale zapíšu si to.“';teacherOutcome='teacher';btn='Děkuju, běžím!'}
+ else{t='Učitel na dozoru';p='„Hlavní vchod je od 7:40 zavřený, to víš. Hezky kolem a zadem!“ Ztratil jsi 2 minuty.';teacherOutcome='refused';btn='Jdu zadem'}
+ beep(teacherOutcome==='refused'?220:660,.2,'triangle');
+ $('teacherT').textContent=t;$('teacherP').textContent=p;$('bTeacher').textContent=btn;
+ $('ovTeacher').classList.add('on');$('bTeacher').focus();
+}
+$('bTeacher').onclick=()=>{
+ $('ovTeacher').classList.remove('on');
+ if(teacherOutcome==='refused'){clock+=120;frontBlocked=true;paused=false;last=performance.now();updMission();toast('Zadní vchod je na jižní straně školy.')}
+ else finish(true,teacherOutcome);
+};
+const modalOpen=()=>$('ovShop').classList.contains('on')||$('ovTeacher').classList.contains('on');
 
 function arrive(k){
  if(k=='kauf'){openShop();keys={};joy=null}
  else if(k=='zs'){stage_++;money+=10;beep(660,.1);beep(880,.15);toast('Kuba: „Čau! A díky za rohlík!“ Paní učitelka ti dala 10 Kč za ochotu.');updMission()}
  else if(k=='auto'){stage_++;carry=true;beep(520,.1);beep(780,.15);toast('Mistr Novák: „Tady je alternátor pro dílny. A koukej, ať nejdeš pozdě!“',3.5);updMission()}
- else if(k=='sos')finish(true);
+ else if(k=='front'){if(clock<FRONT)finish(true,'front');else meetTeacher()}
+ else if(k=='sos')finish(true,'back');
 }
 function openShop(){paused=true;$('shopMsg').textContent='';refreshShop();$('ovShop').classList.add('on');$('bRoll').focus()}
 function refreshShop(){$('bRoll').disabled=money<30;$('bEnergy').disabled=money<29||boost>0;if(money<30)$('shopMsg').textContent='Na rohlíky nemáš. Posbírej venku mince a vrať se.'}
@@ -330,12 +379,19 @@ $('bRoll').onclick=()=>{if(money<30)return;money-=30;beep(700,.1);if(stage_==0){
 $('bEnergy').onclick=()=>{if(money<29)return;money-=29;boost=45;beep(900,.1);beep(1200,.12);refreshShop();$('shopMsg').textContent='Šlus! Na 45 sekund chodíš rychleji.'+(money<30?' Na rohlíky ti ale teď nezbývá – posbírej venku mince.':'')};
 $('bLeave').onclick=leaveShop;
 // Score you would get if you walked into SOŠ Jarov right now (same formula as the final score)
-const liveScore=()=>Math.max(0,Math.floor((BELL-clock)/60))*100+money;
-function finish(ok){running=false;joy=null;pendingScore=null;$('scoreSubmit').hidden=true;$('myRank').textContent='';
- const left=Math.floor((BELL-clock)/60);let g,t,p,sc=0;
- if(!ok){g=5;t='Absence';p='Je 8:30 a ty pořád bloudíš po Jarově. Třídní už píše mamce.'}
- else{g=left>=8?1:left>=4?2:left>=0?3:left>=-10?4:5;t=left>=0?'Stihl jsi to!':'Pozdní příchod';
-  p=(left>=0?`Do zvonění ${left} min navíc. `:`Přišel jsi o ${-left} min pozdě. `)+`V kapse ti zbylo ${money} Kč.`;
+// minutes left to 7:45 × 100 + money, plus a bonus for arriving before 7:40
+const liveScore=()=>Math.max(0,Math.floor((BELL-clock)/60))*100+money+(clock<FRONT?EARLY_BONUS:0);
+// how: 'front' (main door before 7:40), 'back', 'teacher' (let in after 7:40), 'sneak' (nobody on duty)
+function finish(ok,how){running=false;joy=null;pendingScore=null;$('scoreSubmit').hidden=true;$('myRank').textContent='';$('ovTeacher').classList.remove('on');
+ const left=Math.floor((BELL-clock)/60),late=clock>=BELL;let g,t,p,sc=0;
+ if(!ok){g=5;t='Absence';p=`Je ${hm(GIVEUP)} a ty pořád bloudíš po Jarově. Třídní už píše mamce.`}
+ else{
+  const via={front:'Prošel jsi hlavním vchodem ještě před 7:40.',back:clock<FRONT?'Vešel jsi zadním vchodem ještě před 7:40.':'Hlavní vchod už byl zavřený, tak jsi to vzal zadem.',teacher:'Učitel na dozoru tě pustil hlavním vchodem.',sneak:'U hlavního vchodu nikdo nebyl a ty jsi proklouzl.'}[how]||'';
+  if(clock<FRONT){g=1;t='Stihl jsi to!'}
+  else if(!late){g=2;t=how==='back'?'Zadem, ale včas':'Prošlo to!'}
+  else if(how!=='back'){g=3;t='Pozdě, ale prošlo to'}
+  else{g=left>=-10?4:5;t='Pozdní příchod'}
+  p=via+' '+(left>=0?`Do zvonění ${left} min navíc. `:`Přišel jsi o ${-left} min pozdě. `)+`V kapse ti zbylo ${money} Kč.`+(clock<FRONT?` Bonus za příchod do 7:40: +${EARLY_BONUS}.`:'');
   sc=liveScore();if(sc>best){best=sc;try{localStorage.setItem('jarovBest',best)}catch(e){}p+=` Nový osobní rekord: ${sc} bodů!`}else p+=` Body: ${sc} (osobní rekord ${best}).`;
   pendingScore={score:sc};$('scoreSubmit').hidden=false;$('nickname').value='';$('scoreStatus').textContent='Zadej přezdívku a ulož svůj výsledek do veřejného žebříčku.';
  }
@@ -456,7 +512,10 @@ function draw(){
  ctx.font='600 12px Rubik';ctx.fillStyle='rgba(25,25,30,.75)';for(const[n,x,y]of MAP.poi)if(x>v0.x0&&x<v0.x1&&y>v0.y0&&y<v0.y1)ctx.fillText(n,x,y);
 
  // Objective marker
- const ms=missions[stage_];if(ms&&running){const d=doors[ms.k],pu=Math.sin(t*5)*4;ctx.strokeStyle='#ffd166';ctx.lineWidth=4;ctx.beginPath();ctx.arc(d.x,d.y,22+pu,0,7);ctx.stroke();ctx.fillStyle='#ffd166';ctx.beginPath();ctx.moveTo(d.x,d.y-28+pu);ctx.lineTo(d.x-11,d.y-48+pu);ctx.lineTo(d.x+11,d.y-48+pu);ctx.fill()}
+ // yellow = safe goal, orange with "?" = main entrance after 7:40 (teacher may be there)
+ const ms=missions[stage_],tg=running?targets():[];
+ for(const key of tg){const d=doors[key],pu=Math.sin(t*5)*4,col=risky(key)?'#ff9f43':'#ffd166';ctx.strokeStyle=col;ctx.lineWidth=4;ctx.beginPath();ctx.arc(d.x,d.y,22+pu,0,7);ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(d.x,d.y-28+pu);ctx.lineTo(d.x-11,d.y-48+pu);ctx.lineTo(d.x+11,d.y-48+pu);ctx.fill();
+  if(risky(key)){ctx.font='800 16px Rubik';ctx.textAlign='center';ctx.fillStyle='#1c1e22';ctx.fillText('?',d.x,d.y-34+pu)}}
 
  // Characters
  if(stage_<=1)drawKid(kuba.x,kuba.y,8,'#ff7b00',Math.atan2(P.y-kuba.y,P.x-kuba.x),P.step,'#4361ee');
@@ -469,10 +528,10 @@ function draw(){
 
  // Screen-space UI (navigation arrow, minimap, touch joystick)
  ctx.setTransform(dpr,0,0,dpr,0,0);
- if(ms&&running){const d=doors[ms.k],ex=(d.x-camX)*z,ey=(d.y-camY)*z;if(ex<0||ey<0||ex>vw||ey>vh){const a=Math.atan2(ey-vh/2,ex-vw/2),R=Math.min(vw,vh)/2-40,ax=vw/2+Math.cos(a)*R,ay=vh/2+Math.sin(a)*R;ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.fillStyle='#ffd166';ctx.strokeStyle='#1c1e22';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(22,0);ctx.lineTo(-12,-14);ctx.lineTo(-4,0);ctx.lineTo(-12,14);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
+ for(const key of tg){const d=doors[key],ex=(d.x-camX)*z,ey=(d.y-camY)*z;if(ex<0||ey<0||ex>vw||ey>vh){const a=Math.atan2(ey-vh/2,ex-vw/2),R=Math.min(vw,vh)/2-40,ax=vw/2+Math.cos(a)*R,ay=vh/2+Math.sin(a)*R;ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.fillStyle=risky(key)?'#ff9f43':'#ffd166';ctx.strokeStyle='#1c1e22';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(22,0);ctx.lineTo(-12,-14);ctx.lineTo(-4,0);ctx.lineTo(-12,14);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
   ctx.font='600 13px Rubik';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=3;const dist=Math.round(Math.hypot(d.x-P.x,d.y-P.y)/2.6),tx=ax-Math.cos(a)*36,ty=ay-Math.sin(a)*36+4;ctx.strokeText(`${d.n} · ${dist} m`,tx,ty);ctx.fillText(`${d.n} · ${dist} m`,tx,ty)}}
  if(mini){const{c,mw,mh}=mini,mx=vw-mw-10,my=10,k=mw/W;ctx.fillStyle='rgba(20,22,26,.8)';rr(mx-4,my-4,mw+8,mh+8,8);ctx.fill();ctx.drawImage(c,mx,my,mw,mh);
-  if(ms){const d=doors[ms.k];ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(mx+d.x*k,my+d.y*k,4+Math.sin(t*6),0,7);ctx.fill()}
+  for(const key of tg){const d=doors[key];ctx.fillStyle=risky(key)?'#ff9f43':'#ffd166';ctx.beginPath();ctx.arc(mx+d.x*k,my+d.y*k,4+Math.sin(t*6),0,7);ctx.fill()}
   ctx.fillStyle='#fff';ctx.strokeStyle='#e63946';ctx.lineWidth=2;ctx.beginPath();ctx.arc(mx+P.x*k,my+P.y*k,3.5,0,7);ctx.fill();ctx.stroke();
   ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1;ctx.strokeRect(mx+camX*k,my+camY*k,vw/z*k,vh/z*k)}
  if(joy&&joy.on){ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.arc(joy.ox,joy.oy,46,0,7);ctx.fill();const jx=joy.x-joy.ox,jy=joy.y-joy.oy,m=Math.min(40,Math.hypot(jx,jy)),a=Math.atan2(jy,jx);ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(joy.ox+Math.cos(a)*m,joy.oy+Math.sin(a)*m,20,0,7);ctx.fill()}
@@ -483,7 +542,8 @@ function draw(){
  if(hudKey!==lastHudKey){
   lastHudKey=hudKey;
   $('clk').innerHTML=`🕖 <b>${hh}:${String(mm).padStart(2,'0')}</b>`;
-  $('clk').classList.toggle('late',clock>=BELL-5*60);
+  $('clk').classList.toggle('warn',clock>=FRONT-5*60&&clock<FRONT);
+  $('clk').classList.toggle('late',clock>=FRONT);
   $('money').innerHTML=`💰 <b>${money} Kč</b>`+(bSec>0?` ⚡${bSec}s`:'');
   $('score').innerHTML=`⭐ <b>${score}</b>`;
  }
@@ -500,11 +560,11 @@ addEventListener('keydown',e=>{
  if(e.key=='m'||e.key=='M')$('bMute').click();
  if((e.key=='r'||e.key=='R')&&running)restart();
  if(e.key=='Escape'&&$('ovShop').classList.contains('on'))leaveShop();
- else if((e.key=='p'||e.key=='P'||e.key=='Escape')&&running&&!$('ovShop').classList.contains('on'))togglePause();
+ else if((e.key=='p'||e.key=='P'||e.key=='Escape')&&running&&!modalOpen())togglePause();
 });
 addEventListener('keyup',e=>{keys[map[e.code]||e.key]=false});
-addEventListener('blur',()=>{keys={};joy=null;if(running&&!paused&&!$('ovShop').classList.contains('on'))togglePause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused&&!$('ovShop').classList.contains('on'))togglePause()});
+addEventListener('blur',()=>{keys={};joy=null;if(running&&!paused&&!modalOpen())togglePause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused&&!modalOpen())togglePause()});
 
 function togglePause(){paused=!paused;$('ovPause').classList.toggle('on',paused);$('bHudPause').textContent=paused?'▶':'⏸';last=performance.now()}
 const pt=e=>{const r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
@@ -512,9 +572,9 @@ cv.addEventListener('pointerdown',e=>{if(!running||paused)return;const p=pt(e);j
 cv.addEventListener('pointermove',e=>{if(joy&&joy.id==e.pointerId){const p=pt(e);joy.x=p.x;joy.y=p.y}});
 const up=e=>{if(joy&&joy.id==e.pointerId)joy=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
-function start(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume()}catch(e){}reset();running=true;paused=false;$('bHudPause').textContent='⏸';['ovStart','ovEnd','ovPause','ovShop','ovLeaderboard'].forEach(i=>$(i).classList.remove('on'));keys={};joy=null;last=performance.now();toast('Vyraž! Kaufland je na severovýchod odsud.')}
+function start(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume()}catch(e){}reset();running=true;paused=false;$('bHudPause').textContent='⏸';['ovStart','ovEnd','ovPause','ovShop','ovTeacher','ovLeaderboard'].forEach(i=>$(i).classList.remove('on'));keys={};joy=null;last=performance.now();toast('Vyraž! Kaufland je na severovýchod odsud.')}
 $('bStart').onclick=start;$('bAgain').onclick=start;$('bResume').onclick=togglePause;
-// Restart mid-game: start over from 7:15 at home (only while a game is running)
+// Restart mid-game: start over from 7:00 at home (only while a game is running)
 function restart(){if(!running)return;start();$('bRestart').blur()}
 $('bRestart').onclick=restart;$('bPauseRestart').onclick=restart;
 if(best)$('best').textContent=`Tvůj osobní rekord: ${best} bodů`;
@@ -522,7 +582,7 @@ $('bLeaderboardStart').setAttribute('type','button');
 buildBgLayer();resize();reset();
 // street labels are baked into the background – redraw once the Rubik font has actually loaded
 if(document.fonts&&document.fonts.load)document.fonts.load('800 12px Rubik').then(f=>{if(f.length)buildBgLayer()}).catch(()=>{});running=false;camX=P.x-vw/2;camY=P.y-vh/2;requestAnimationFrame(loop);
-if(location.hostname==='localhost'||location.hostname==='127.0.0.1')window.__dbg={get P(){return P},doors,C,set pos(v){P.x=v[0];P.y=v[1]},solid,get cars(){return cars},get trams(){return trams},get cam(){return[camX,camY]},setZoom(z){zoom=z}};
+if(location.hostname==='localhost'||location.hostname==='127.0.0.1')window.__dbg={get P(){return P},get clock(){return clock},set clock(v){clock=v},set stage(v){stage_=v;carry=v>=2;updMission()},doors,C,set pos(v){P.x=v[0];P.y=v[1]},solid,get cars(){return cars},get trams(){return trams},get cam(){return[camX,camY]},setZoom(z){zoom=z}};
 }
 </script>
 </body>
