@@ -53,8 +53,10 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
   <div class="hud">
     <div class="chip" id="clk">🕖 <b>7:15</b></div>
     <div class="chip" id="money">💰 <b>40 Kč</b></div>
+    <div class="chip" id="score" title="Průběžné skóre: minuty do zvonění × 100 + peníze">⭐ <b>4540</b></div>
     <button class="hud-btn" id="bMute" title="Zvuk (M)" aria-label="Zvuk">🔊</button>
     <button class="hud-btn" id="bHudPause" title="Pauza (P)" aria-label="Pauza">⏸</button>
+    <button class="hud-btn" id="bRestart" title="Restart hry (R)" aria-label="Restart hry">↻</button>
   </div>
   <div class="mission" id="mis"><small>Úkol</small><span></span></div>
   <div class="toast" id="toast"></div>
@@ -81,18 +83,18 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
     </div>
     <p id="shopMsg" style="color:var(--mute);font-size:14px"></p>
   </div></div>
-  <div class="ov" id="ovPause"><div class="card"><h2>Pauza</h2><p>Hodiny stojí. Zatím.</p><div class="btns"><button id="bResume">Pokračovat</button></div></div></div>
+  <div class="ov" id="ovPause"><div class="card"><h2>Pauza</h2><p>Hodiny stojí. Zatím.</p><div class="btns"><button id="bResume">Pokračovat</button><button class="alt" id="bPauseRestart">Začít znovu</button></div></div></div>
   <div class="ov" id="ovEnd"><div class="card">
     <h2 id="endT">Hotovo</h2>
     <div class="grade" id="endG">1</div>
     <p id="endP"></p>
-    <div id="scoreSubmit" hidden><p><b>Nový výsledek – zapiš se do veřejného žebříčku</b></p><form class="lb-form" id="scoreForm"><input id="nickname" name="nickname" maxlength="16" minlength="2" autocomplete="nickname" placeholder="Tvoje přezdívka (2–16 znaků)" required pattern="[A-Za-z0-9_ -Á-ž]+"><button id="scoreSend" type="submit">Uložit výsledek</button></form><p class="lb-note" id="scoreStatus" aria-live="polite">Zobrazí se pouze přezdívka a nejlepší skóre.</p></div>
+    <div id="scoreSubmit" hidden><p><b>Nový výsledek – zapiš se do veřejného žebříčku</b></p><form class="lb-form" id="scoreForm"><input id="nickname" name="nickname" maxlength="16" minlength="2" autocomplete="nickname" placeholder="Tvoje přezdívka (2–16 znaků)" required pattern="[\p{L}\p{N}_ \-]+" title="Písmena, číslice, mezera, _ nebo -"><button id="scoreSend" type="submit">Uložit výsledek</button></form><p class="lb-note" id="scoreStatus" aria-live="polite">Zobrazí se pouze přezdívka a nejlepší skóre.</p></div>
     <p id="myRank" aria-live="polite"></p>
     <div class="btns"><button class="alt" id="bLeaderboardEnd">Zobrazit žebříček</button><button id="bAgain">Hrát znovu</button></div>
   </div></div>
   <div class="ov" id="ovLeaderboard"><div class="card"><h2>Žebříček hráčů</h2><p class="lb-note">Žebříček nejlepších výsledků.</p><div id="leaderboardContent" aria-live="polite">Načítám výsledky…</div><div class="btns"><button class="alt" id="bLeaderboardClose">Zavřít</button></div></div></div>
 </div>
-<div class="help"><span><kbd>WASD</kbd> / <kbd>šipky</kbd> chůze</span><span>na mobilu: táhni prstem po ploše</span><span><kbd>P</kbd> pauza · <kbd>M</kbd> zvuk</span><span>srážka s autem = −4 minuty</span><span>mapa podle skutečného Jarova · data © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">přispěvatelé OpenStreetMap</a></span></div>
+<div class="help"><span><kbd>WASD</kbd> / <kbd>šipky</kbd> chůze</span><span>na mobilu: táhni prstem po ploše</span><span><kbd>P</kbd> pauza · <kbd>R</kbd> restart · <kbd>M</kbd> zvuk</span><span>srážka s autem = −4 minuty</span><span>mapa podle skutečného Jarova · data © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">přispěvatelé OpenStreetMap</a></span></div>
 
 <script>
 // Vygenerováno z OpenStreetMap (© přispěvatelé OpenStreetMap, ODbL) skriptem tools/build_map.py
@@ -173,14 +175,17 @@ const gTrees=grid(trees,t=>({x0:t.x-t.r-8,y0:t.y-t.r-8,x1:t.x+t.r+12,y1:t.y+t.r+
 const gParked=grid(parked,p=>({x0:p.x-20,y0:p.y-20,x1:p.x+20,y1:p.y+20}));
 
 // --- state
-let P,kuba,hist,coins,money,clock,tm,stage_,carry,boost,inv,shake,lastSafe,running,paused,best=0,toastT=0,keys={},joy=null,peds,pigeons,cars=[],trams=[],tramT=0,shopCd=0,muted=false,lastHudKey='';
+let P,kuba,hist,coins,money,clock,tm,stage_,carry,boost,inv,shake,lastSafe,running,paused,best=0,toastT=0,keys={},joy=null,peds,pigeons,cars=[],trams=[],tramT=0,shopArmed=true,muted=false,lastHudKey='';
 try{best=+localStorage.getItem('jarovBest')||0;muted=localStorage.getItem('jarovMute')==='1'}catch(e){}
 const API='/api/leaderboard';
-let playerId='';try{playerId=localStorage.getItem('jarovPlayerId')||'';if(!/^[0-9a-f-]{36}$/i.test(playerId)){playerId=crypto.randomUUID();localStorage.setItem('jarovPlayerId',playerId)}}catch(e){playerId=crypto.randomUUID()}
+// crypto.randomUUID exists only in secure contexts (https/localhost) – fall back to Math.random on plain http
+const uuid=()=>window.crypto&&crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c=='x'?r:r&3|8).toString(16)});
+let playerId='';try{playerId=localStorage.getItem('jarovPlayerId')||'';if(!/^[0-9a-f-]{36}$/i.test(playerId)){playerId=uuid();localStorage.setItem('jarovPlayerId',playerId)}}catch(e){if(!/^[0-9a-f-]{36}$/i.test(playerId))playerId=uuid()}
 let pendingScore=null;
 async function loadLeaderboard(){const box=$('leaderboardContent');box.textContent='Načítám výsledky…';try{const r=await fetch(API);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.top)||!d.top.length){box.textContent='Zatím tu nejsou žádné výsledky. Buď první!';return}const table=document.createElement('table');table.className='lb-list';const head=document.createElement('tr');for(const t of ['Pořadí','Hráč','Body']){const th=document.createElement('th');th.textContent=t;head.append(th)}const thead=document.createElement('thead');thead.append(head);table.append(thead);const body=document.createElement('tbody');d.top.forEach((v,i)=>{const tr=document.createElement('tr');for(const val of [i+1,v.nickname,v.score]){const td=document.createElement('td');td.textContent=String(val);tr.append(td)}body.append(tr)});table.append(body);box.replaceChildren(table);if(d.updatedAt){const note=document.createElement('p');note.className='lb-note';note.textContent='Aktualizováno: '+new Date(d.updatedAt).toLocaleString('cs-CZ');box.append(note)}}catch(e){box.textContent='Žebříček se nepodařilo načíst. Zkontroluj připojení nebo to zkus později.'}}
-function showLeaderboard(){['ovStart','ovEnd','ovLeaderboard'].forEach(id=>$(id).classList.remove('on'));$('ovLeaderboard').classList.add('on');loadLeaderboard()}
-$('bLeaderboardStart').onclick=showLeaderboard;$('bLeaderboardEnd').onclick=showLeaderboard;$('bLeaderboardClose').onclick=()=>{$('ovLeaderboard').classList.remove('on');if(running)$('ovEnd').classList.add('on');else $('ovStart').classList.add('on')};
+let lbFrom='ovStart';
+function showLeaderboard(){lbFrom=$('ovEnd').classList.contains('on')?'ovEnd':'ovStart';['ovStart','ovEnd','ovLeaderboard'].forEach(id=>$(id).classList.remove('on'));$('ovLeaderboard').classList.add('on');loadLeaderboard();$('bLeaderboardClose').focus()}
+$('bLeaderboardStart').onclick=showLeaderboard;$('bLeaderboardEnd').onclick=showLeaderboard;$('bLeaderboardClose').onclick=()=>{$('ovLeaderboard').classList.remove('on');$(lbFrom).classList.add('on')};
 $('scoreForm').addEventListener('submit',async e=>{e.preventDefault();if(!pendingScore)return;const nickname=$('nickname').value.trim();const btn=$('scoreSend');btn.disabled=true;$('scoreStatus').textContent='Ukládám výsledek…';try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({playerId,nickname,score:pendingScore.score})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Výsledek se nepodařilo uložit.');$('scoreStatus').textContent='Výsledek uložen. Tvůj nejlepší výsledek: '+d.score+' bodů.';$('myRank').textContent='Tvoje aktuální pořadí: '+d.rank+'. místo';$('scoreSubmit').hidden=true}catch(err){$('scoreStatus').textContent=err.message+' Zkus to znovu.'}finally{btn.disabled=false}});
 const START=7*3600+15*60,BELL=8*3600,RATE=32;
 for(const d of [...Object.values(doors),HOME])if(solid(d.x,d.y,12)){found:for(let r=6;r<200;r+=6)for(let a=0;a<6.28;a+=.3){const x=d.x+Math.cos(a)*r,y=d.y+Math.sin(a)*r;if(!solid(x,y,12)){d.x=x;d.y=y;break found}}}
@@ -192,7 +197,7 @@ const missions=[
 ];
 function walkable(x,y){return !solid(x,y,12)}
 function reset(){
- seed=99;P={x:HOME.x,y:HOME.y,r:10,dir:-Math.PI/2,step:0};kuba={x:HOME.x,y:HOME.y+18};hist=[];money=40;clock=START;tm=0;stage_=0;carry=false;boost=0;inv=0;shake=0;shopCd=0;lastSafe={x:P.x,y:P.y};cars=[];trams=[];tramT=3;lastHudKey='';
+ seed=99;P={x:HOME.x,y:HOME.y,r:10,dir:-Math.PI/2,step:0};kuba={x:HOME.x,y:HOME.y+18};hist=[];money=40;clock=START;tm=0;stage_=0;carry=false;boost=0;inv=0;shake=0;shopArmed=true;lastSafe={x:P.x,y:P.y};cars=[];trams=[];tramT=3;lastHudKey='';
  // Generate coins strictly on accessible footways or roads (never inside closed courtyards)
  coins=[];
  for(let i=0;i<4000&&coins.length<45;i++){
@@ -255,7 +260,6 @@ function vehHit(k,x,y,r){if(Math.abs(k.x-x)>80||Math.abs(k.y-y)>80)return false;
 function update(dt){
  clock+=dt*RATE;stepCars(dt);
  if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('on')}
- if(shopCd>0)shopCd=Math.max(0,shopCd-dt);
  boost=Math.max(0,boost-dt);inv=Math.max(0,inv-dt);shake=Math.max(0,shake-dt*20);
  let dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
  if(joy&&joy.on){const jx=joy.x-joy.ox,jy=joy.y-joy.oy,m=Math.hypot(jx,jy);if(m>8){dx=jx/Math.max(m,40);dy=jy/Math.max(m,40)}}
@@ -278,6 +282,8 @@ function update(dt){
   if(!solid(kx,kuba.y,7))kuba.x=kx;
   if(!solid(kuba.x,ky,7))kuba.y=ky;
  }
+ // Kuba got stuck behind a building – he catches up with you
+ if(stage_<=1&&Math.hypot(kuba.x-P.x,kuba.y-P.y)>140){kuba.x=P.x;kuba.y=P.y;hist=[]}
 
  if(inv<=0){
   const checkVeh=k=>{
@@ -300,9 +306,13 @@ function update(dt){
  for(const p of peds){p.s+=p.d*p.v*dt;if(p.s<0||p.s>p.l.L){p.d*=-1;p.s=Math.max(0,Math.min(p.l.L,p.s))}}
 
  const ms=missions[stage_];
- if(ms&&!(ms.k==='kauf'&&shopCd>0)){
-  const d=doors[ms.k];
-  if(Math.hypot(d.x-P.x,d.y-P.y)<34)arrive(ms.k);
+ if(ms){
+  const d=doors[ms.k],dd=Math.hypot(d.x-P.x,d.y-P.y);
+  if(dd>=55)shopArmed=true; // the shop reopens only after you walk away from the door and come back
+  if(dd<34){
+   if(ms.k==='zs'&&Math.hypot(kuba.x-P.x,kuba.y-P.y)>60){if(toastT<=0)toast('Počkej na Kubu, ať dojde až ke škole!',1.5)}
+   else if(ms.k!=='kauf'||shopArmed)arrive(ms.k);
+  }
  }
  if(clock>=BELL+30*60)finish(false);
 }
@@ -315,16 +325,18 @@ function arrive(k){
 }
 function openShop(){paused=true;$('shopMsg').textContent='';refreshShop();$('ovShop').classList.add('on');$('bRoll').focus()}
 function refreshShop(){$('bRoll').disabled=money<30;$('bEnergy').disabled=money<29||boost>0;if(money<30)$('shopMsg').textContent='Na rohlíky nemáš. Posbírej venku mince a vrať se.'}
-function leaveShop(){$('ovShop').classList.remove('on');paused=false;shopCd=2.5;hist=[];last=performance.now()}
+function leaveShop(){$('ovShop').classList.remove('on');paused=false;shopArmed=false;hist=[];last=performance.now()}
 $('bRoll').onclick=()=>{if(money<30)return;money-=30;beep(700,.1);if(stage_==0){stage_=1;updMission();toast('Máš svačinu. Teď hurá s Kubou do ZŠ Chmelnice!')}leaveShop()};
-$('bEnergy').onclick=()=>{if(money<29)return;money-=29;boost=45;beep(900,.1);beep(1200,.12);$('shopMsg').textContent='Šlus! Na 45 sekund chodíš rychleji.';refreshShop()};
+$('bEnergy').onclick=()=>{if(money<29)return;money-=29;boost=45;beep(900,.1);beep(1200,.12);refreshShop();$('shopMsg').textContent='Šlus! Na 45 sekund chodíš rychleji.'+(money<30?' Na rohlíky ti ale teď nezbývá – posbírej venku mince.':'')};
 $('bLeave').onclick=leaveShop;
+// Score you would get if you walked into SOŠ Jarov right now (same formula as the final score)
+const liveScore=()=>Math.max(0,Math.floor((BELL-clock)/60))*100+money;
 function finish(ok){running=false;joy=null;pendingScore=null;$('scoreSubmit').hidden=true;$('myRank').textContent='';
  const left=Math.floor((BELL-clock)/60);let g,t,p,sc=0;
  if(!ok){g=5;t='Absence';p='Je 8:30 a ty pořád bloudíš po Jarově. Třídní už píše mamce.'}
  else{g=left>=8?1:left>=4?2:left>=0?3:left>=-10?4:5;t=left>=0?'Stihl jsi to!':'Pozdní příchod';
   p=(left>=0?`Do zvonění ${left} min navíc. `:`Přišel jsi o ${-left} min pozdě. `)+`V kapse ti zbylo ${money} Kč.`;
-  sc=Math.max(0,left)*100+money;if(sc>best){best=sc;try{localStorage.setItem('jarovBest',best)}catch(e){}p+=` Nový osobní rekord: ${sc} bodů!`}else p+=` Body: ${sc} (osobní rekord ${best}).`;
+  sc=liveScore();if(sc>best){best=sc;try{localStorage.setItem('jarovBest',best)}catch(e){}p+=` Nový osobní rekord: ${sc} bodů!`}else p+=` Body: ${sc} (osobní rekord ${best}).`;
   pendingScore={score:sc};$('scoreSubmit').hidden=false;$('nickname').value='';$('scoreStatus').textContent='Zadej přezdívku a ulož svůj výsledek do veřejného žebříčku.';
  }
  $('endT').textContent=t;$('endG').textContent=g;$('endP').textContent=p;$('ovEnd').classList.add('on');beep(ok?880:200,.4,'triangle',.08)}
@@ -453,7 +465,7 @@ function draw(){
 
  // Pigeons & trees via spatial grid
  for(const g of pigeons){if(g.fly>3)continue;ctx.fillStyle='#8d99ae';ctx.beginPath();const w=g.fly?Math.sin(t*30)*6+8:4;ctx.ellipse(g.x,g.y,w,3,Math.atan2(g.vy,g.vx),0,7);ctx.fill();ctx.fillStyle='#5c677d';ctx.beginPath();ctx.arc(g.x,g.y,2.5,0,7);ctx.fill()}
- for(const tr of queryBox(gTrees,v0)){ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.arc(tr.x+7,tr.y+9,tr.r,0,7);ctx.fill();ctx.fillStyle=tr.c;ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,200,.18)';ctx.beginPath();ctx.arc(tr.x-tr.r*.3,tr.y-tr.r*.3,tr.r*.55,0,7);ctx.fill()}
+ for(const tr of queryBox(gTrees,v0)){const see=Math.hypot(tr.x-P.x,tr.y-P.y)<tr.r+16||(stage_<=1&&Math.hypot(tr.x-kuba.x,tr.y-kuba.y)<tr.r+12);ctx.globalAlpha=see?.4:1;ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.arc(tr.x+7,tr.y+9,tr.r,0,7);ctx.fill();ctx.fillStyle=tr.c;ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,200,.18)';ctx.beginPath();ctx.arc(tr.x-tr.r*.3,tr.y-tr.r*.3,tr.r*.55,0,7);ctx.fill()}ctx.globalAlpha=1;
 
  // Screen-space UI (navigation arrow, minimap, touch joystick)
  ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -467,12 +479,13 @@ function draw(){
 
  // Throttled HUD DOM update
  const cs=Math.floor(clock),hh=Math.floor(cs/3600),mm=Math.floor(cs%3600/60),bSec=Math.ceil(boost);
- const hudKey=`${hh}:${mm}:${money}:${bSec}`;
+ const score=liveScore(),hudKey=`${hh}:${mm}:${money}:${bSec}:${score}`;
  if(hudKey!==lastHudKey){
   lastHudKey=hudKey;
   $('clk').innerHTML=`🕖 <b>${hh}:${String(mm).padStart(2,'0')}</b>`;
   $('clk').classList.toggle('late',clock>=BELL-5*60);
   $('money').innerHTML=`💰 <b>${money} Kč</b>`+(bSec>0?` ⚡${bSec}s`:'');
+  $('score').innerHTML=`⭐ <b>${score}</b>`;
  }
 }
 
@@ -481,9 +494,11 @@ let last=performance.now();
 function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(running&&!paused)update(dt);else if(!running)stepCars(dt*.5);draw();requestAnimationFrame(loop)}
 const map={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d'};
 addEventListener('keydown',e=>{
+ if(e.target&&e.target.closest&&e.target.closest('input,textarea'))return; // typing a nickname must not trigger shortcuts
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)&&running)e.preventDefault();
  keys[map[e.code]||e.key]=true;
  if(e.key=='m'||e.key=='M')$('bMute').click();
+ if((e.key=='r'||e.key=='R')&&running)restart();
  if(e.key=='Escape'&&$('ovShop').classList.contains('on'))leaveShop();
  else if((e.key=='p'||e.key=='P'||e.key=='Escape')&&running&&!$('ovShop').classList.contains('on'))togglePause();
 });
@@ -497,11 +512,16 @@ cv.addEventListener('pointerdown',e=>{if(!running||paused)return;const p=pt(e);j
 cv.addEventListener('pointermove',e=>{if(joy&&joy.id==e.pointerId){const p=pt(e);joy.x=p.x;joy.y=p.y}});
 const up=e=>{if(joy&&joy.id==e.pointerId)joy=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
-function start(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume()}catch(e){}reset();running=true;paused=false;$('bHudPause').textContent='⏸';['ovStart','ovEnd','ovPause'].forEach(i=>$(i).classList.remove('on'));last=performance.now();toast('Vyraž! Kaufland je na severovýchod odsud.')}
+function start(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume()}catch(e){}reset();running=true;paused=false;$('bHudPause').textContent='⏸';['ovStart','ovEnd','ovPause','ovShop','ovLeaderboard'].forEach(i=>$(i).classList.remove('on'));keys={};joy=null;last=performance.now();toast('Vyraž! Kaufland je na severovýchod odsud.')}
 $('bStart').onclick=start;$('bAgain').onclick=start;$('bResume').onclick=togglePause;
+// Restart mid-game: start over from 7:15 at home (only while a game is running)
+function restart(){if(!running)return;start();$('bRestart').blur()}
+$('bRestart').onclick=restart;$('bPauseRestart').onclick=restart;
 if(best)$('best').textContent=`Tvůj osobní rekord: ${best} bodů`;
 $('bLeaderboardStart').setAttribute('type','button');
-buildBgLayer();resize();reset();running=false;camX=P.x-vw/2;camY=P.y-vh/2;requestAnimationFrame(loop);
+buildBgLayer();resize();reset();
+// street labels are baked into the background – redraw once the Rubik font has actually loaded
+if(document.fonts&&document.fonts.load)document.fonts.load('800 12px Rubik').then(f=>{if(f.length)buildBgLayer()}).catch(()=>{});running=false;camX=P.x-vw/2;camY=P.y-vh/2;requestAnimationFrame(loop);
 if(location.hostname==='localhost'||location.hostname==='127.0.0.1')window.__dbg={get P(){return P},doors,C,set pos(v){P.x=v[0];P.y=v[1]},solid,get cars(){return cars},get trams(){return trams},get cam(){return[camX,camY]},setZoom(z){zoom=z}};
 }
 </script>
