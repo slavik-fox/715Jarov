@@ -38,6 +38,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #bWinter{background:#3d7fb8}
 @media(max-width:600px),(max-height:800px){#ovStart .btns{position:sticky;bottom:0;background:var(--panel);padding:10px 0}}
 .stage.winter{background:#eef3f7}
+.stage:fullscreen{width:100%;height:100%;max-width:none;min-height:0;margin:0;border-radius:0}
+.stage.full{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;min-height:0;margin:0;border-radius:0;z-index:1000}
 button{font:600 16px Rubik,system-ui,sans-serif;min-height:46px;border-radius:10px;border:0;padding:8px 16px;cursor:pointer;background:var(--red);color:#fff}
 button.alt{background:light-dark(#e3e0d8,#383c44);color:var(--ink)}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -60,6 +62,7 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
     <button class="hud-btn" id="bMute" title="Zvuk (M)" aria-label="Zvuk">🔊</button>
     <button class="hud-btn" id="bHudPause" title="Pauza (P)" aria-label="Pauza">⏸</button>
     <button class="hud-btn" id="bRestart" title="Restart hry (R)" aria-label="Restart hry">↻</button>
+    <button class="hud-btn" id="bFull" title="Celá obrazovka (F)" aria-label="Celá obrazovka">⛶</button>
   </div>
   <div class="mission" id="mis"><small>Úkol</small><span></span></div>
   <div class="toast" id="toast"></div>
@@ -104,7 +107,7 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
   </div></div>
   <div class="ov" id="ovLeaderboard"><div class="card"><h2>Žebříček hráčů</h2><p class="lb-note">Žebříček nejlepších výsledků.</p><div id="leaderboardContent" aria-live="polite">Načítám výsledky…</div><div class="btns"><button class="alt" id="bLeaderboardClose">Zavřít</button></div></div></div>
 </div>
-<div class="help"><span><kbd>WASD</kbd> / <kbd>šipky</kbd> chůze</span><span>na mobilu: táhni prstem po ploše</span><span><kbd>P</kbd> pauza · <kbd>R</kbd> restart · <kbd>M</kbd> zvuk</span><span>srážka s autem = −4 minuty</span><span>mapa podle skutečného Jarova · data © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">přispěvatelé OpenStreetMap</a></span>      <p><a href="https://forms.gle/7FUF95A5bZCTkdhC7"><font color="#c83b00"><b>Opravy</b></font></a></p>
+<div class="help"><span><kbd>WASD</kbd> / <kbd>šipky</kbd> chůze</span><span>na mobilu: táhni prstem po ploše</span><span><kbd>P</kbd> pauza · <kbd>R</kbd> restart · <kbd>M</kbd> zvuk · <kbd>F</kbd> celá obrazovka</span><span>srážka s autem = −4 minuty</span><span>mapa podle skutečného Jarova · data © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">přispěvatelé OpenStreetMap</a></span>      <p><a href="https://forms.gle/7FUF95A5bZCTkdhC7"><font color="#c83b00"><b>Opravy</b></font></a></p>
 </div>
 
 <script>
@@ -677,7 +680,7 @@ function buildBgLayer(){
  bgLayer={c,M};
 }
 
-function resize(){dpr=Math.min(2,window.devicePixelRatio||1);vw=stage.clientWidth;vh=stage.clientHeight;cv.width=vw*dpr;cv.height=vh*dpr;zoom=vw<600?.8:1;buildMini()}
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1);vw=stage.clientWidth;vh=stage.clientHeight;cv.width=vw*dpr;cv.height=vh*dpr;zoom=Math.max(vw<600?.8:1,vw/1920,vh/1200);buildMini()}
 const ro=new ResizeObserver(resize);ro.observe(stage);
 
 function drawVeh(x,y,a,len,w,c,kind,alpha=1){
@@ -813,13 +816,33 @@ addEventListener('keydown',e=>{
  keys[map[e.code]||e.key]=true;
  if(e.repeat)return; // držená klávesa nesmí opakovaně přepínat pauzu a zvuk
  if(e.key=='m'||e.key=='M')$('bMute').click();
+ if(e.key=='f'||e.key=='F')toggleFull();
  if((e.key=='r'||e.key=='R')&&running)restart();
  if(e.key=='Escape'&&$('ovShop').classList.contains('on'))leaveShop();
  else if((e.key=='p'||e.key=='P'||e.key=='Escape')&&running&&!modalOpen())togglePause();
 });
 addEventListener('keyup',e=>{if(e.key==='Meta'){keys={};return}keys[map[e.code]||e.key]=false});
-addEventListener('blur',()=>{keys={};joy=null;if(running&&!paused&&!modalOpen())togglePause()});
+addEventListener('blur',()=>{keys={};joy=null;if(performance.now()-fullAt<1500)return; // přepnutí na celou obrazovku hru nepozastaví
+ if(running&&!paused&&!modalOpen())togglePause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused&&!modalOpen())togglePause()});
+
+// --- celá obrazovka; kde ji prohlížeč neumí (iPhone), roztáhne se hra aspoň přes celé okno
+let fullAt=-1e9,fullTimer=0;
+const fullEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const isFull=()=>!!fullEl()||stage.classList.contains('full');
+function updFullBtn(){const t=isFull()?'Ukončit celou obrazovku':'Celá obrazovka',b=$('bFull');b.textContent=isFull()?'✕':'⛶';b.title=t+' (F)';b.setAttribute('aria-label',t)}
+function windowFull(on){stage.classList.toggle('full',on);document.documentElement.style.overflow=on?'hidden':'';updFullBtn()}
+function toggleFull(){
+ fullAt=performance.now();clearTimeout(fullTimer);
+ if(stage.classList.contains('full'))return windowFull(false);
+ if(fullEl()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
+ const req=stage.requestFullscreen||stage.webkitRequestFullscreen;
+ if(!req)return windowFull(true);
+ fullTimer=setTimeout(()=>{if(!isFull())windowFull(true)},1500); // prohlížeč požadavek tiše ignoroval
+ try{const p=req.call(stage);if(p&&p.catch)p.catch(()=>windowFull(true))}catch(e){windowFull(true)}
+}
+for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{fullAt=performance.now();clearTimeout(fullTimer);if(fullEl())windowFull(false);updFullBtn()});
+$('bFull').onclick=()=>{toggleFull();$('bFull').blur()};
 
 function togglePause(){paused=!paused;$('ovPause').classList.toggle('on',paused);$('bHudPause').textContent=paused?'▶':'⏸';last=performance.now()}
 const pt=e=>{const r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
