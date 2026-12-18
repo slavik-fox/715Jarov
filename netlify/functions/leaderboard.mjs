@@ -1,4 +1,6 @@
 const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+const MODES = ['normal', 'winter'];
+const parseMode = (v) => (v == null || v === '' ? 'normal' : String(v));
 const json = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
 
 export async function handler(event) {
@@ -23,7 +25,9 @@ export async function handler(event) {
 
   try {
     if (event.httpMethod === 'GET') {
-      const result = await callRpc('get_public_leaderboard');
+      const mode = parseMode(event.queryStringParameters?.mode);
+      if (!MODES.includes(mode)) return json(400, { error: 'Neplatný režim.' });
+      const result = await callRpc('get_public_leaderboard', { p_mode: mode });
       return json(200, result || { top: [] });
     }
 
@@ -38,6 +42,8 @@ export async function handler(event) {
     const playerId = String(input.playerId || '').toLowerCase();
     const nickname = String(input.nickname || '').normalize('NFC').trim();
     const score = Number(input.score);
+    const mode = parseMode(input.mode);
+    if (!MODES.includes(mode)) return json(400, { error: 'Neplatný režim.' });
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(playerId)) {
       return json(400, { error: 'Neplatná identifikace hráče.' });
     }
@@ -52,6 +58,7 @@ export async function handler(event) {
       p_player_id: playerId,
       p_nickname: nickname,
       p_score: score,
+      p_mode: mode,
     });
     return json(200, result);
   } catch (error) {
