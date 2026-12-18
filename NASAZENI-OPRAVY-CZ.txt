@@ -1,0 +1,75 @@
+NASAZENÍ OPRAVY: ODDĚLENÉ ŽEBŘÍČKY (NORMÁLNÍ / ZIMNÍ RÁNO)
+==========================================================
+
+CO SE MĚNÍ
+- Zimní výsledky se nově ukládají do veřejného žebříčku (dřív se neukládaly).
+- Normální a zimní režim mají každý vlastní TOP 20; v okně žebříčku jsou záložky.
+- Stávající výsledky zůstávají a patří do normálního režimu.
+
+ZMĚNĚNÉ SOUBORY
+- supabase/migration-001-mode.sql   (NOVÝ, spustit jednou)
+- supabase/schema.sql               (pro nové instalace)
+- netlify/functions/leaderboard.mjs
+- index.html
+- index-s-komentarem-v-kodu.html
+- README-CZ.txt
+
+!! DŮLEŽITÉ POŘADÍ: nejdřív databáze (krok 1), potom web (krok 2).
+   Migrace je zpětně kompatibilní se starým webem (starý klient dál ukládá
+   do normálního režimu), takže mezi kroky nic nespadne.
+   Naopak nový web na staré databázi by žebříček nenačetl.
+
+KROK 1 – SUPABASE (migrace)
+1. Otevři projekt na https://supabase.com/ -> SQL Editor -> New query.
+2. Vlož celý obsah supabase/migration-001-mode.sql a klikni Run.
+3. Očekávaný výsledek: "Success. No rows returned".
+4. Kontrola (nový dotaz):
+     select mode, count(*) from public.jarov_leaderboard group by mode;
+   Všechny dosavadní řádky mají mode = 'normal'.
+   Volitelně: select public.get_public_leaderboard('winter');
+   -> vrátí {"mode":"winter","top":[], ...}
+
+   Zálohu tabulky před migrací uděláš např. takto:
+     create table public.jarov_leaderboard_backup as
+       select * from public.jarov_leaderboard;
+
+KROK 2 – GITHUB + NETLIFY
+Varianta A (GitHub, doporučeno):
+1. Nahraď v repozitáři soubory z tohoto balíčku (zachovej strukturu složek)
+   a proveď commit do větve main:
+     git add .
+     git commit -m "Oddělené žebříčky pro normální a zimní režim"
+     git push
+2. Netlify nasadí web automaticky. Proměnné SUPABASE_URL a
+   SUPABASE_SERVICE_ROLE_KEY už jsou nastavené, měnit je netřeba.
+
+Varianta B (ruční nahrání na Netlify):
+- Nahraj obsah složky rano-na-jarove-netlify/ (nebo ZIP) přes Deploys ->
+  Drag and drop. Funkce a proměnné prostředí zůstávají zachovány.
+
+KROK 3 – OVĚŘENÍ
+1. https://TVUJ-WEB.netlify.app/api/leaderboard?mode=normal -> JSON s "top".
+2. https://TVUJ-WEB.netlify.app/api/leaderboard?mode=winter -> JSON, zpočátku prázdné "top".
+3. https://TVUJ-WEB.netlify.app/api/leaderboard?mode=xyz -> chyba 400 "Neplatný režim.".
+4. Ve hře (po Ctrl+F5, aby se nenačetla stará verze z cache):
+   - Dohraj úspěšně zimní ráno -> objeví se výzva k uložení do zimního žebříčku.
+   - Ulož přezdívku -> "Tvoje aktuální pořadí v zimním žebříčku: N. místo".
+   - Otevři Žebříček -> záložka "Zimní ráno" ukazuje výsledek,
+     záložka "Normální ráno" zůstává beze změny.
+   - Dohraj normální ráno a ověř, že se zapíše jen do záložky Normální.
+
+VRÁCENÍ ZPĚT (kdyby něco nešlo)
+- Web: v Netlify Deploys vyber předchozí deploy -> Publish deploy.
+- Databáze: starý web funguje i s novou databází (ukládá do normálního režimu),
+  takže vracet migraci obvykle není třeba. Pokud přesto chceš původní stav,
+  obnov tabulku ze zálohy (viz krok 1) a znovu vlož staré funkce ze
+  starší verze schema.sql z historie gitu (commit před touto změnou).
+
+ČASTÉ PROBLÉMY
+- "Žebříček se nepodařilo načíst" po nasazení webu: migrace nebyla spuštěna
+  (funkce get_public_leaderboard(text) neexistuje). Spusť krok 1.
+- Zimní záložka je prázdná i po uložení: prohlížeč drží starou verzi webu
+  (Ctrl+F5) nebo se výsledek uložil do normálního režimu ze starého klienta.
+- Chyba "Supabase RPC ... 404" v logu Netlify Functions: totéž, chybí migrace.
+- Pozor: žebříček je klientský, skóre nelze dokonale chránit proti podvržení
+  (viz README-CZ.txt).

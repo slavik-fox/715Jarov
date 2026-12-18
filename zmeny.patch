@@ -1,0 +1,287 @@
+diff --git a/README-CZ.txt b/README-CZ.txt
+index afbd62a..c963627 100644
+--- a/README-CZ.txt
++++ b/README-CZ.txt
+@@ -5,14 +5,17 @@ CO JE PŘIPRAVENO
+ - index.html: hra s formulářem pro přezdívku a veřejným TOP 20.
+ - netlify/functions/leaderboard.mjs: serverová funkce pro čtení a ukládání výsledků.
+ - netlify.toml: směrování /api/leaderboard na Netlify Function.
+-- supabase/schema.sql: databázová tabulka a bezpečné SQL funkce.
++- supabase/schema.sql: databázová tabulka a bezpečné SQL funkce (nová instalace).
++- supabase/migration-001-mode.sql: migrace existující databáze na oddělené žebříčky (normální / zimní).
++- NASAZENI-OPRAVY-CZ.txt: postup nasazení opravy se zimním žebříčkem.
+ 
+ DŮLEŽITÉ: Kód je připraven, ale veřejný žebříček začne fungovat až po připojení vlastního projektu Supabase a nastavení proměnných v Netlify. Přístupové klíče nejsou součástí balíčku.
+ 
+ 1. SUPABASE
+ - Vytvoř projekt na https://supabase.com/.
+ - Otevři SQL Editor.
+-- Vlož celý obsah souboru supabase/schema.sql a spusť jej.
++- NOVÁ instalace: vlož celý obsah souboru supabase/schema.sql a spusť jej.
++- UŽ EXISTUJÍCÍ databáze (z dřívější verze): spusť supabase/migration-001-mode.sql (schema.sql nespouštěj).
+ - V Project Settings -> API (případně API Keys) zkopíruj Project URL a service_role/secret serverový klíč.
+ - Service role klíč nikdy nevkládej do index.html ani do veřejného repozitáře.
+ 
+@@ -33,7 +36,8 @@ DŮLEŽITÉ: Kód je připraven, ale veřejný žebříček začne fungovat až
+ PRAVIDLA A OMEZENÍ
+ - Veřejně se zobrazuje přezdívka a skóre, nikoli e-mail nebo skutečné jméno.
+ - Prohlížeč používá náhodné ID hráče uložené v localStorage. Při smazání dat prohlížeče vznikne nové ID.
+-- Každé ID má jeden záznam; další výsledek aktualizuje přezdívku a skóre se nikdy nesníží.
+-- TOP 20 je globální pro všechny návštěvníky webu.
++- Normální a zimní režim mají oddělené žebříčky TOP 20. Každé ID má jeden záznam na režim; další výsledek v témže režimu aktualizuje přezdívku a skóre se nikdy nesníží.
++- Žebříček se přepíná záložkami; API: GET /api/leaderboard?mode=normal|winter, POST s polem mode (bez něj se použije normal).
++- TOP 20 je globální pro všechny návštěvníky webu (zvlášť pro každý režim).
+ - Server kontroluje formát přezdívky a rozsah skóre, ale klientskou hru nelze dokonale ochránit proti podvržení výsledků. Pro soutěž s cenami by bylo nutné přidat silnější serverové ověřování.
+ - Není zde zatím ochrana proti automatizovanému zahlcování endpointu (rate limiting / CAPTCHA). Před veřejnou soutěží s cenami ji doporučuji doplnit.
+diff --git a/index-s-komentarem-v-kodu.html b/index-s-komentarem-v-kodu.html
+index 4bca92e..dfe669a 100644
+--- a/index-s-komentarem-v-kodu.html
++++ b/index-s-komentarem-v-kodu.html
+@@ -49,6 +49,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+ .stage.full{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;min-height:0;margin:0;border-radius:0;z-index:1000}
+ button{font:600 16px Rubik,system-ui,sans-serif;min-height:46px;border-radius:10px;border:0;padding:8px 16px;cursor:pointer;background:var(--red);color:#fff}
+ button.alt{background:light-dark(#e3e0d8,#383c44);color:var(--ink)}
++button.alt[aria-selected="true"]{background:var(--red);color:#fff}.lb-tabs{display:flex;gap:8px;margin:6px 0 10px}.lb-tabs button{flex:1}
+ button:disabled{opacity:.45;cursor:not-allowed}
+ button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+ .grade{font-size:72px;font-weight:800;line-height:1;color:var(--red)}
+@@ -123,7 +124,7 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
+     <div class="btns"><button class="alt" id="bLeaderboardEnd">Zobrazit žebříček</button><button id="bAgain">Hrát znovu</button><button class="alt" id="bMode">Změnit režim</button></div>
+   </div></div>
+     <!-- Okno veřejného žebříčku (načítá data z /api/leaderboard) -->
+-  <div class="ov" id="ovLeaderboard"><div class="card"><h2>Žebříček hráčů</h2><p class="lb-note">Žebříček nejlepších výsledků.</p><div id="leaderboardContent" aria-live="polite">Načítám výsledky…</div><div class="btns"><button class="alt" id="bLeaderboardClose">Zavřít</button></div></div></div>
++  <div class="ov" id="ovLeaderboard"><div class="card"><h2>Žebříček hráčů</h2><div class="lb-tabs" role="tablist" aria-label="Režim hry"><button type="button" class="alt" id="tabNormal" role="tab" aria-selected="true">Normální ráno</button><button type="button" class="alt" id="tabWinter" role="tab" aria-selected="false">❄️ Zimní ráno</button></div><p class="lb-note">Normální a zimní režim mají oddělené žebříčky.</p><div id="leaderboardContent" aria-live="polite">Načítám výsledky…</div><div class="btns"><button class="alt" id="bLeaderboardClose">Zavřít</button></div></div></div>
+ </div>
+ <!-- Spodní nápověda ovládání a odkaz na hlášení oprav -->
+ <div class="help"><span><kbd>WASD</kbd> / <kbd>šipky</kbd> chůze</span><span>na mobilu: táhni prstem po ploše</span><span><kbd>P</kbd> pauza · <kbd>R</kbd> restart · <kbd>M</kbd> zvuk · <kbd>F</kbd> celá obrazovka</span><span>srážka s autem = −4 minuty</span><span>mapa podle skutečného Jarova · data © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">přispěvatelé OpenStreetMap</a></span>      <p><a href="https://forms.gle/7FUF95A5bZCTkdhC7"><font color="#c83b00"><b>Opravy</b></font></a></p>
+@@ -327,12 +328,14 @@ const API='/api/leaderboard';
+ // crypto.randomUUID exists only in secure contexts (https/localhost) – fall back to Math.random on plain http
+ const uuid=()=>window.crypto&&crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c=='x'?r:r&3|8).toString(16)});
+ let playerId='';try{playerId=localStorage.getItem('jarovPlayerId')||'';if(!/^[0-9a-f-]{36}$/i.test(playerId)){playerId=uuid();localStorage.setItem('jarovPlayerId',playerId)}}catch(e){if(!/^[0-9a-f-]{36}$/i.test(playerId))playerId=uuid()}
+-let pendingScore=null;
+-async function loadLeaderboard(){const box=$('leaderboardContent');box.textContent='Načítám výsledky…';try{const r=await fetch(API);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.top)||!d.top.length){box.textContent='Zatím tu nejsou žádné výsledky. Buď první!';return}const table=document.createElement('table');table.className='lb-list';const head=document.createElement('tr');for(const t of ['Pořadí','Hráč','Body']){const th=document.createElement('th');th.textContent=t;head.append(th)}const thead=document.createElement('thead');thead.append(head);table.append(thead);const body=document.createElement('tbody');d.top.forEach((v,i)=>{const tr=document.createElement('tr');for(const val of [i+1,v.nickname,v.score]){const td=document.createElement('td');td.textContent=String(val);tr.append(td)}body.append(tr)});table.append(body);box.replaceChildren(table);if(d.updatedAt){const note=document.createElement('p');note.className='lb-note';note.textContent='Aktualizováno: '+new Date(d.updatedAt).toLocaleString('cs-CZ');box.append(note)}}catch(e){box.textContent='Žebříček se nepodařilo načíst. Zkontroluj připojení nebo to zkus později.'}}
++let pendingScore=null;let lbMode='normal';
++async function loadLeaderboard(){const box=$('leaderboardContent');box.textContent='Načítám výsledky…';try{const mode=lbMode;const r=await fetch(API+'?mode='+mode);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(mode!==lbMode)return;if(!Array.isArray(d.top)||!d.top.length){box.textContent=mode==='winter'?'Zatím tu nejsou žádné zimní výsledky. Buď první!':'Zatím tu nejsou žádné výsledky. Buď první!';return}const table=document.createElement('table');table.className='lb-list';const head=document.createElement('tr');for(const t of ['Pořadí','Hráč','Body']){const th=document.createElement('th');th.textContent=t;head.append(th)}const thead=document.createElement('thead');thead.append(head);table.append(thead);const body=document.createElement('tbody');d.top.forEach((v,i)=>{const tr=document.createElement('tr');for(const val of [i+1,v.nickname,v.score]){const td=document.createElement('td');td.textContent=String(val);tr.append(td)}body.append(tr)});table.append(body);box.replaceChildren(table);if(d.updatedAt){const note=document.createElement('p');note.className='lb-note';note.textContent='Aktualizováno: '+new Date(d.updatedAt).toLocaleString('cs-CZ');box.append(note)}}catch(e){box.textContent='Žebříček se nepodařilo načíst. Zkontroluj připojení nebo to zkus později.'}}
+ let lbFrom='ovStart';
+-function showLeaderboard(){lbFrom=$('ovEnd').classList.contains('on')?'ovEnd':'ovStart';['ovStart','ovEnd','ovLeaderboard'].forEach(id=>$(id).classList.remove('on'));$('ovLeaderboard').classList.add('on');loadLeaderboard();$('bLeaderboardClose').focus()}
++function showLeaderboard(){lbFrom=$('ovEnd').classList.contains('on')?'ovEnd':'ovStart';['ovStart','ovEnd','ovLeaderboard'].forEach(id=>$(id).classList.remove('on'));$('ovLeaderboard').classList.add('on');setLbMode(winter?'winter':'normal');$('bLeaderboardClose').focus()}
++function setLbMode(m){lbMode=m;$('tabNormal').setAttribute('aria-selected',String(m==='normal'));$('tabWinter').setAttribute('aria-selected',String(m==='winter'));loadLeaderboard()}
++$('tabNormal').onclick=()=>setLbMode('normal');$('tabWinter').onclick=()=>setLbMode('winter');
+ $('bLeaderboardStart').onclick=showLeaderboard;$('bLeaderboardEnd').onclick=showLeaderboard;$('bLeaderboardClose').onclick=()=>{$('ovLeaderboard').classList.remove('on');$(lbFrom).classList.add('on')};
+-$('scoreForm').addEventListener('submit',async e=>{e.preventDefault();const sent=pendingScore;if(!sent)return;const nickname=$('nickname').value.trim();const btn=$('scoreSend');btn.disabled=true;$('scoreStatus').textContent='Ukládám výsledek…';try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({playerId,nickname,score:sent.score})});const d=await r.json().catch(()=>({}));if(!r.ok||!Number.isFinite(d.score))throw new Error(d.error||'Výsledek se nepodařilo uložit.');if(pendingScore!==sent)return;$('scoreStatus').textContent='Výsledek uložen. Tvůj nejlepší výsledek: '+d.score+' bodů.';$('myRank').textContent='Tvoje aktuální pořadí: '+d.rank+'. místo';$('scoreSubmit').hidden=true}catch(err){if(pendingScore===sent)$('scoreStatus').textContent=err.message+' Zkus to znovu.'}finally{btn.disabled=false}});
++$('scoreForm').addEventListener('submit',async e=>{e.preventDefault();const sent=pendingScore;if(!sent)return;const nickname=$('nickname').value.trim();const btn=$('scoreSend');btn.disabled=true;$('scoreStatus').textContent='Ukládám výsledek…';try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({playerId,nickname,score:sent.score,mode:sent.mode})});const d=await r.json().catch(()=>({}));if(!r.ok||!Number.isFinite(d.score))throw new Error(d.error||'Výsledek se nepodařilo uložit.');if(pendingScore!==sent)return;$('scoreStatus').textContent='Výsledek uložen. Tvůj nejlepší výsledek: '+d.score+' bodů.';$('myRank').textContent='Tvoje aktuální pořadí'+(sent.mode==='winter'?' v zimním žebříčku':'')+': '+d.rank+'. místo';$('scoreSubmit').hidden=true}catch(err){if(pendingScore===sent)$('scoreStatus').textContent=err.message+' Zkus to znovu.'}finally{btn.disabled=false}});
+ // Časové konstanty (v sekundách od půlnoci): start 7:00, zavření hl. vchodu 7:40, zvonění 7:45, limit 8:15
+ // RATE = 32 znamená, že 1 reálná sekunda = 32 herních sekund; EARLY_BONUS = bonus za příchod do 7:40
+ const START=7*3600,BELL=7*3600+45*60,FRONT=BELL-5*60,GIVEUP=BELL+30*60,RATE=32,EARLY_BONUS=300;
+@@ -687,9 +690,8 @@ function finish(ok,how){running=false;joy=null;pendingScore=null;$('scoreSubmit'
+   // winter and normal mode keep separate personal records
+   sc=liveScore();const rec=winter?bestW:best;
+   if(sc>rec){if(winter)bestW=sc;else best=sc;try{localStorage.setItem(winter?'jarovBestWinter':'jarovBest',sc)}catch(e){}p+=` Nový ${winter?'zimní ':''}osobní rekord: ${sc} bodů!`}else p+=` Body: ${sc} (${winter?'zimní ':''}osobní rekord ${rec}).`;
+-  // the public leaderboard is for the normal game only – winter scores are not comparable
+-  if(winter)$('myRank').textContent='Zimní výsledky se do veřejného žebříčku neukládají.';
+-  else{pendingScore={score:sc};$('scoreSubmit').hidden=false;$('nickname').value='';$('scoreStatus').textContent='Zadej přezdívku a ulož svůj výsledek do veřejného žebříčku.'}
++  // normal and winter results go to separate public leaderboards (mode is sent to the server)
++  pendingScore={score:sc,mode:winter?'winter':'normal'};$('scoreSubmit').hidden=false;$('nickname').value='';$('scoreStatus').textContent=winter?'Zadej přezdívku a ulož výsledek do zimního žebříčku.':'Zadej přezdívku a ulož svůj výsledek do veřejného žebříčku.';
+  }
+  $('endT').textContent=t;$('endG').textContent=g;$('endP').textContent=p;$('ovEnd').classList.add('on');beep(ok?880:200,.4,'triangle',.08)}
+ 
+diff --git a/index.html b/index.html
+index 70be74d..fbac1a9 100644
+--- a/index.html
++++ b/index.html
+@@ -42,6 +42,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+ .stage.full{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;min-height:0;margin:0;border-radius:0;z-index:1000}
+ button{font:600 16px Rubik,system-ui,sans-serif;min-height:46px;border-radius:10px;border:0;padding:8px 16px;cursor:pointer;background:var(--red);color:#fff}
+ button.alt{background:light-dark(#e3e0d8,#383c44);color:var(--ink)}
++button.alt[aria-selected="true"]{background:var(--red);color:#fff}.lb-tabs{display:flex;gap:8px;margin:6px 0 10px}.lb-tabs button{flex:1}
+ button:disabled{opacity:.45;cursor:not-allowed}
+ button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+ .grade{font-size:72px;font-weight:800;line-height:1;color:var(--red)}
+@@ -105,7 +106,7 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font:600 13px Rubi
+     <p id="myRank" aria-live="polite"></p>
+     <div class="btns"><button class="alt" id="bLeaderboardEnd">Zobrazit žebříček</button><button id="bAgain">Hrát znovu</button><button class="alt" id="bMode">Změnit režim</button></div>
+   </div></div>
+-  <div class="ov" id="ovLeaderboard"><div class="card"><h2>Žebříček hráčů</h2><p class="lb-note">Žebříček nejlepších výsledků.</p><div id="leaderboardContent" aria-live="polite">Načítám výsledky…</div><div class="btns"><button class="alt" id="bLeaderboardClose">Zavřít</button></div></div></div>
++  <div class="ov" id="ovLeaderboard"><div class="card"><h2>Žebříček hráčů</h2><div class="lb-tabs" role="tablist" aria-label="Režim hry"><button type="button" class="alt" id="tabNormal" role="tab" aria-selected="true">Normální ráno</button><button type="button" class="alt" id="tabWinter" role="tab" aria-selected="false">❄️ Zimní ráno</button></div><p class="lb-note">Normální a zimní režim mají oddělené žebříčky.</p><div id="leaderboardContent" aria-live="polite">Načítám výsledky…</div><div class="btns"><button class="alt" id="bLeaderboardClose">Zavřít</button></div></div></div>
+ </div>
+ <div class="help"><span><kbd>WASD</kbd> / <kbd>šipky</kbd> chůze</span><span>na mobilu: táhni prstem po ploše</span><span><kbd>P</kbd> pauza · <kbd>R</kbd> restart · <kbd>M</kbd> zvuk · <kbd>F</kbd> celá obrazovka</span><span>srážka s autem = −4 minuty</span><span>mapa podle skutečného Jarova · data © <a href="https://www.openstreetmap.org/copyright" style="color:inherit">přispěvatelé OpenStreetMap</a></span>      <p><a href="https://forms.gle/7FUF95A5bZCTkdhC7"><font color="#c83b00"><b>Opravy</b></font></a></p>
+ </div>
+@@ -279,12 +280,14 @@ const API='/api/leaderboard';
+ // crypto.randomUUID exists only in secure contexts (https/localhost) – fall back to Math.random on plain http
+ const uuid=()=>window.crypto&&crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c=='x'?r:r&3|8).toString(16)});
+ let playerId='';try{playerId=localStorage.getItem('jarovPlayerId')||'';if(!/^[0-9a-f-]{36}$/i.test(playerId)){playerId=uuid();localStorage.setItem('jarovPlayerId',playerId)}}catch(e){if(!/^[0-9a-f-]{36}$/i.test(playerId))playerId=uuid()}
+-let pendingScore=null;
+-async function loadLeaderboard(){const box=$('leaderboardContent');box.textContent='Načítám výsledky…';try{const r=await fetch(API);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.top)||!d.top.length){box.textContent='Zatím tu nejsou žádné výsledky. Buď první!';return}const table=document.createElement('table');table.className='lb-list';const head=document.createElement('tr');for(const t of ['Pořadí','Hráč','Body']){const th=document.createElement('th');th.textContent=t;head.append(th)}const thead=document.createElement('thead');thead.append(head);table.append(thead);const body=document.createElement('tbody');d.top.forEach((v,i)=>{const tr=document.createElement('tr');for(const val of [i+1,v.nickname,v.score]){const td=document.createElement('td');td.textContent=String(val);tr.append(td)}body.append(tr)});table.append(body);box.replaceChildren(table);if(d.updatedAt){const note=document.createElement('p');note.className='lb-note';note.textContent='Aktualizováno: '+new Date(d.updatedAt).toLocaleString('cs-CZ');box.append(note)}}catch(e){box.textContent='Žebříček se nepodařilo načíst. Zkontroluj připojení nebo to zkus později.'}}
++let pendingScore=null;let lbMode='normal';
++async function loadLeaderboard(){const box=$('leaderboardContent');box.textContent='Načítám výsledky…';try{const mode=lbMode;const r=await fetch(API+'?mode='+mode);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(mode!==lbMode)return;if(!Array.isArray(d.top)||!d.top.length){box.textContent=mode==='winter'?'Zatím tu nejsou žádné zimní výsledky. Buď první!':'Zatím tu nejsou žádné výsledky. Buď první!';return}const table=document.createElement('table');table.className='lb-list';const head=document.createElement('tr');for(const t of ['Pořadí','Hráč','Body']){const th=document.createElement('th');th.textContent=t;head.append(th)}const thead=document.createElement('thead');thead.append(head);table.append(thead);const body=document.createElement('tbody');d.top.forEach((v,i)=>{const tr=document.createElement('tr');for(const val of [i+1,v.nickname,v.score]){const td=document.createElement('td');td.textContent=String(val);tr.append(td)}body.append(tr)});table.append(body);box.replaceChildren(table);if(d.updatedAt){const note=document.createElement('p');note.className='lb-note';note.textContent='Aktualizováno: '+new Date(d.updatedAt).toLocaleString('cs-CZ');box.append(note)}}catch(e){box.textContent='Žebříček se nepodařilo načíst. Zkontroluj připojení nebo to zkus později.'}}
+ let lbFrom='ovStart';
+-function showLeaderboard(){lbFrom=$('ovEnd').classList.contains('on')?'ovEnd':'ovStart';['ovStart','ovEnd','ovLeaderboard'].forEach(id=>$(id).classList.remove('on'));$('ovLeaderboard').classList.add('on');loadLeaderboard();$('bLeaderboardClose').focus()}
++function showLeaderboard(){lbFrom=$('ovEnd').classList.contains('on')?'ovEnd':'ovStart';['ovStart','ovEnd','ovLeaderboard'].forEach(id=>$(id).classList.remove('on'));$('ovLeaderboard').classList.add('on');setLbMode(winter?'winter':'normal');$('bLeaderboardClose').focus()}
++function setLbMode(m){lbMode=m;$('tabNormal').setAttribute('aria-selected',String(m==='normal'));$('tabWinter').setAttribute('aria-selected',String(m==='winter'));loadLeaderboard()}
++$('tabNormal').onclick=()=>setLbMode('normal');$('tabWinter').onclick=()=>setLbMode('winter');
+ $('bLeaderboardStart').onclick=showLeaderboard;$('bLeaderboardEnd').onclick=showLeaderboard;$('bLeaderboardClose').onclick=()=>{$('ovLeaderboard').classList.remove('on');$(lbFrom).classList.add('on')};
+-$('scoreForm').addEventListener('submit',async e=>{e.preventDefault();const sent=pendingScore;if(!sent)return;const nickname=$('nickname').value.trim();const btn=$('scoreSend');btn.disabled=true;$('scoreStatus').textContent='Ukládám výsledek…';try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({playerId,nickname,score:sent.score})});const d=await r.json().catch(()=>({}));if(!r.ok||!Number.isFinite(d.score))throw new Error(d.error||'Výsledek se nepodařilo uložit.');if(pendingScore!==sent)return;$('scoreStatus').textContent='Výsledek uložen. Tvůj nejlepší výsledek: '+d.score+' bodů.';$('myRank').textContent='Tvoje aktuální pořadí: '+d.rank+'. místo';$('scoreSubmit').hidden=true}catch(err){if(pendingScore===sent)$('scoreStatus').textContent=err.message+' Zkus to znovu.'}finally{btn.disabled=false}});
++$('scoreForm').addEventListener('submit',async e=>{e.preventDefault();const sent=pendingScore;if(!sent)return;const nickname=$('nickname').value.trim();const btn=$('scoreSend');btn.disabled=true;$('scoreStatus').textContent='Ukládám výsledek…';try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({playerId,nickname,score:sent.score,mode:sent.mode})});const d=await r.json().catch(()=>({}));if(!r.ok||!Number.isFinite(d.score))throw new Error(d.error||'Výsledek se nepodařilo uložit.');if(pendingScore!==sent)return;$('scoreStatus').textContent='Výsledek uložen. Tvůj nejlepší výsledek: '+d.score+' bodů.';$('myRank').textContent='Tvoje aktuální pořadí'+(sent.mode==='winter'?' v zimním žebříčku':'')+': '+d.rank+'. místo';$('scoreSubmit').hidden=true}catch(err){if(pendingScore===sent)$('scoreStatus').textContent=err.message+' Zkus to znovu.'}finally{btn.disabled=false}});
+ // Lessons start 7:45. Until 7:40 the main entrance is open; later only the back door is safe.
+ const START=7*3600,BELL=7*3600+45*60,FRONT=BELL-5*60,GIVEUP=BELL+30*60,RATE=32,EARLY_BONUS=300;
+ const hm=s=>`${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,'0')}`;
+@@ -622,9 +625,8 @@ function finish(ok,how){running=false;joy=null;pendingScore=null;$('scoreSubmit'
+   // winter and normal mode keep separate personal records
+   sc=liveScore();const rec=winter?bestW:best;
+   if(sc>rec){if(winter)bestW=sc;else best=sc;try{localStorage.setItem(winter?'jarovBestWinter':'jarovBest',sc)}catch(e){}p+=` Nový ${winter?'zimní ':''}osobní rekord: ${sc} bodů!`}else p+=` Body: ${sc} (${winter?'zimní ':''}osobní rekord ${rec}).`;
+-  // the public leaderboard is for the normal game only – winter scores are not comparable
+-  if(winter)$('myRank').textContent='Zimní výsledky se do veřejného žebříčku neukládají.';
+-  else{pendingScore={score:sc};$('scoreSubmit').hidden=false;$('nickname').value='';$('scoreStatus').textContent='Zadej přezdívku a ulož svůj výsledek do veřejného žebříčku.'}
++  // normal and winter results go to separate public leaderboards (mode is sent to the server)
++  pendingScore={score:sc,mode:winter?'winter':'normal'};$('scoreSubmit').hidden=false;$('nickname').value='';$('scoreStatus').textContent=winter?'Zadej přezdívku a ulož výsledek do zimního žebříčku.':'Zadej přezdívku a ulož svůj výsledek do veřejného žebříčku.';
+  }
+  $('endT').textContent=t;$('endG').textContent=g;$('endP').textContent=p;$('ovEnd').classList.add('on');beep(ok?880:200,.4,'triangle',.08)}
+ 
+diff --git a/netlify/functions/leaderboard.mjs b/netlify/functions/leaderboard.mjs
+index e08a416..cb918c1 100644
+--- a/netlify/functions/leaderboard.mjs
++++ b/netlify/functions/leaderboard.mjs
+@@ -1,4 +1,6 @@
+ const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
++const MODES = ['normal', 'winter'];
++const parseMode = (v) => (v == null || v === '' ? 'normal' : String(v));
+ const json = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
+ 
+ export async function handler(event) {
+@@ -23,7 +25,9 @@ export async function handler(event) {
+ 
+   try {
+     if (event.httpMethod === 'GET') {
+-      const result = await callRpc('get_public_leaderboard');
++      const mode = parseMode(event.queryStringParameters?.mode);
++      if (!MODES.includes(mode)) return json(400, { error: 'Neplatný režim.' });
++      const result = await callRpc('get_public_leaderboard', { p_mode: mode });
+       return json(200, result || { top: [] });
+     }
+ 
+@@ -38,6 +42,8 @@ export async function handler(event) {
+     const playerId = String(input.playerId || '').toLowerCase();
+     const nickname = String(input.nickname || '').normalize('NFC').trim();
+     const score = Number(input.score);
++    const mode = parseMode(input.mode);
++    if (!MODES.includes(mode)) return json(400, { error: 'Neplatný režim.' });
+     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(playerId)) {
+       return json(400, { error: 'Neplatná identifikace hráče.' });
+     }
+@@ -52,6 +58,7 @@ export async function handler(event) {
+       p_player_id: playerId,
+       p_nickname: nickname,
+       p_score: score,
++      p_mode: mode,
+     });
+     return json(200, result);
+   } catch (error) {
+diff --git a/rano-na-jarove-netlify.zip b/rano-na-jarove-netlify.zip
+index 253470f..c6276c3 100644
+Binary files a/rano-na-jarove-netlify.zip and b/rano-na-jarove-netlify.zip differ
+diff --git a/supabase/schema.sql b/supabase/schema.sql
+index 65346fc..008c2ae 100644
+--- a/supabase/schema.sql
++++ b/supabase/schema.sql
+@@ -1,13 +1,16 @@
+ -- Spusť jednou v Supabase: SQL Editor -> New query -> Run.
++-- Tento soubor je pro NOVOU instalaci. Pro už existující databázi použij supabase/migration-001-mode.sql.
+ create table if not exists public.jarov_leaderboard (
+-  player_id uuid primary key,
++  player_id uuid not null,
++  mode text not null default 'normal' check (mode in ('normal', 'winter')),
+   nickname text not null check (char_length(nickname) between 2 and 16),
+   score integer not null check (score between 0 and 10000),
+-  updated_at timestamptz not null default now()
++  updated_at timestamptz not null default now(),
++  primary key (player_id, mode)
+ );
+ 
+ create index if not exists jarov_leaderboard_order_idx
+-  on public.jarov_leaderboard (score desc, updated_at asc);
++  on public.jarov_leaderboard (mode, score desc, updated_at asc);
+ 
+ alter table public.jarov_leaderboard enable row level security;
+ revoke all on public.jarov_leaderboard from anon, authenticated;
+@@ -16,7 +19,8 @@ grant all on public.jarov_leaderboard to service_role;
+ create or replace function public.submit_leaderboard_score(
+   p_player_id uuid,
+   p_nickname text,
+-  p_score integer
++  p_score integer,
++  p_mode text default 'normal'
+ ) returns jsonb
+ language plpgsql
+ security definer
+@@ -27,6 +31,9 @@ declare
+   saved_nickname text;
+   player_rank bigint;
+ begin
++  if p_mode is null or p_mode not in ('normal', 'winter') then
++    raise exception 'Neplatný režim';
++  end if;
+   if p_nickname is null or char_length(btrim(p_nickname)) < 2 or char_length(btrim(p_nickname)) > 16 then
+     raise exception 'Neplatná přezdívka';
+   end if;
+@@ -34,9 +41,9 @@ begin
+     raise exception 'Neplatné skóre';
+   end if;
+ 
+-  insert into public.jarov_leaderboard as current_row(player_id, nickname, score, updated_at)
+-  values (p_player_id, btrim(p_nickname), p_score, now())
+-  on conflict (player_id) do update
++  insert into public.jarov_leaderboard as current_row(player_id, mode, nickname, score, updated_at)
++  values (p_player_id, p_mode, btrim(p_nickname), p_score, now())
++  on conflict (player_id, mode) do update
+     set nickname = excluded.nickname,
+         score = greatest(current_row.score, excluded.score),
+         updated_at = case
+@@ -45,30 +52,33 @@ begin
+         end;
+ 
+   select score, nickname into saved_score, saved_nickname
+-    from public.jarov_leaderboard where player_id = p_player_id;
++    from public.jarov_leaderboard where player_id = p_player_id and mode = p_mode;
+ 
+   select position into player_rank from (
+     select player_id, row_number() over (order by score desc, updated_at asc, nickname asc) as position
+     from public.jarov_leaderboard
++    where mode = p_mode
+   ) ranked where player_id = p_player_id;
+ 
+-  return jsonb_build_object('score', saved_score, 'nickname', saved_nickname, 'rank', player_rank);
++  return jsonb_build_object('score', saved_score, 'nickname', saved_nickname, 'rank', player_rank, 'mode', p_mode);
+ end;
+ $$;
+ 
+-create or replace function public.get_public_leaderboard()
++create or replace function public.get_public_leaderboard(p_mode text default 'normal')
+ returns jsonb
+ language sql
+ security definer
+ set search_path = public
+ as $$
+   select jsonb_build_object(
++    'mode', p_mode,
+     'top', coalesce((
+       select jsonb_agg(jsonb_build_object('nickname', nickname, 'score', score)
+                        order by score desc, updated_at asc, nickname asc)
+       from (
+         select nickname, score, updated_at
+         from public.jarov_leaderboard
++        where mode = p_mode
+         order by score desc, updated_at asc, nickname asc
+         limit 20
+       ) top_rows
+@@ -77,7 +87,7 @@ as $$
+   );
+ $$;
+ 
+-revoke all on function public.submit_leaderboard_score(uuid, text, integer) from public, anon, authenticated;
+-revoke all on function public.get_public_leaderboard() from public, anon, authenticated;
+-grant execute on function public.submit_leaderboard_score(uuid, text, integer) to service_role;
+-grant execute on function public.get_public_leaderboard() to service_role;
++revoke all on function public.submit_leaderboard_score(uuid, text, integer, text) from public, anon, authenticated;
++revoke all on function public.get_public_leaderboard(text) from public, anon, authenticated;
++grant execute on function public.submit_leaderboard_score(uuid, text, integer, text) to service_role;
++grant execute on function public.get_public_leaderboard(text) to service_role;
